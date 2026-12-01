@@ -22,12 +22,8 @@ Nightwatch는 외부에서 만들어진 테스트 결과를 수집하는 데에�
 
 ### integration-ftl
 
-아직 작성하지 않았다.
+- **FR-7**: `integration-ftl`의 commit sha마다, 별도의 testbed에 이미 투입되어 있는 regression의 결과를 수집하여 대시보드에 표시한다. 이 testbed는 FR-4의 외부 testbed와는 다른 것이며, Nightwatch는 여기에 테스트를 투입하지 않고 결과만 수집한다.
 
 ## 설계에서 결정할 사항
 
 - FR-6의 기존 자동화 도구를 어떤 방법으로 트리거할지는 설계에서 결정한다.
-
-## 미결 사항
-
-- `integration-ftl`에서 표시할 정보와 수행할 workflow는 아직 정하지 않았다.
