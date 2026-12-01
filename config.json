@@ -1,0 +1,27 @@
+{
+  "integration": [
+    { "name": "cfg-a" },
+    { "name": "cfg-b", "fpga": true },
+    { "name": "cfg-c" },
+    { "name": "cfg-d" },
+    { "name": "cfg-e" },
+    { "name": "cfg-f", "fpga": true },
+    { "name": "cfg-g" },
+    { "name": "cfg-h" },
+    { "name": "cfg-i", "fpga": true },
+    { "name": "cfg-j" },
+    { "name": "cfg-k" }
+  ],
+  "integration-ftl": [
+    { "name": "cfg-a" },
+    { "name": "cfg-b" },
+    { "name": "cfg-c" },
+    { "name": "cfg-d" },
+    { "name": "cfg-e" },
+    { "name": "cfg-f" },
+    { "name": "cfg-g" },
+    { "name": "cfg-h" },
+    { "name": "cfg-m" },
+    { "name": "cfg-n" }
+  ]
+}

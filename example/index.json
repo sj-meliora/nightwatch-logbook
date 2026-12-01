@@ -1,0 +1,115 @@
+{
+  "days": [
+    {
+      "date": "2026-12-01",
+      "integration": 4,
+      "integration-ftl": 4
+    },
+    {
+      "date": "2026-11-30",
+      "integration": 6,
+      "integration-ftl": 4
+    },
+    {
+      "date": "2026-11-29",
+      "integration": 6,
+      "integration-ftl": 5
+    },
+    {
+      "date": "2026-11-28",
+      "integration": 4,
+      "integration-ftl": 5
+    },
+    {
+      "date": "2026-11-27",
+      "integration": 5,
+      "integration-ftl": 4
+    },
+    {
+      "date": "2026-11-26",
+      "integration": 6,
+      "integration-ftl": 4
+    },
+    {
+      "date": "2026-11-25",
+      "integration": 6,
+      "integration-ftl": 5
+    },
+    {
+      "date": "2026-11-24",
+      "integration": 5,
+      "integration-ftl": 5
+    },
+    {
+      "date": "2026-11-23",
+      "integration": 5,
+      "integration-ftl": 4
+    },
+    {
+      "date": "2026-11-22",
+      "integration": 5,
+      "integration-ftl": 4
+    },
+    {
+      "date": "2026-11-21",
+      "integration": 6,
+      "integration-ftl": 5
+    },
+    {
+      "date": "2026-11-20",
+      "integration": 5,
+      "integration-ftl": 5
+    },
+    {
+      "date": "2026-11-19",
+      "integration": 6,
+      "integration-ftl": 4
+    },
+    {
+      "date": "2026-11-18",
+      "integration": 5,
+      "integration-ftl": 6
+    },
+    {
+      "date": "2026-11-17",
+      "integration": 4,
+      "integration-ftl": 5
+    },
+    {
+      "date": "2026-11-16",
+      "integration": 5,
+      "integration-ftl": 5
+    },
+    {
+      "date": "2026-11-15",
+      "integration": 6,
+      "integration-ftl": 5
+    },
+    {
+      "date": "2026-11-14",
+      "integration": 5,
+      "integration-ftl": 6
+    },
+    {
+      "date": "2026-11-13",
+      "integration": 6,
+      "integration-ftl": 4
+    },
+    {
+      "date": "2026-11-12",
+      "integration": 4,
+      "integration-ftl": 5
+    },
+    {
+      "date": "2026-11-11",
+      "integration": 5,
+      "integration-ftl": 4
+    },
+    {
+      "date": "2026-11-10",
+      "integration": 4,
+      "integration-ftl": 4
+    }
+  ],
+  "schema_version": 1
+}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nightwatch</title>
-<!-- 대시보드 시안: 화면에 표시되는 commit과 결과는 이 파일 안에서 만드는 예시 데이터이며, 실제 데이터를 읽지 않는다. 외부 자원을 쓰지 않는다. -->
+<!-- 대시보드: 같은 위치의 config.json과 data/ 폴더의 결과 데이터를 읽어서 표를 그린다(DESIGN.md의 DP-4, DP-5, DP-6). data/가 없으면 example/의 예시 데이터를 읽는다. 외부 자원을 쓰지 않는다. -->
 <style>
 /* 기본값 정리 */
 body { margin: 0; }
@@ -220,7 +220,7 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
       <h1>Nightwatch</h1>
     </div>
     <div class="meta">
-      <span class="sample">표시된 commit과 결과는 모두 예시입니다</span>
+      <span class="sample" id="sample" hidden>예시 데이터를 표시하고 있습니다</span>
       <span id="updated"></span>
     </div>
   </header>
@@ -247,109 +247,9 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
 (function () {
   "use strict";
 
-  /* ---------- 예시 데이터 생성 (실제 데이터가 아님) ---------- */
-  function mulberry(seed) {
-    return function () {
-      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
-      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-  function makeCommits(rand, n, startMs) {
-    var out = [], t = startMs;
-    for (var i = 0; i < n; i++) {
-      var sha = "";
-      for (var k = 0; k < 7; k++) sha += "0123456789abcdef"[Math.floor(rand() * 16)];
-      out.push({ sha: sha, time: new Date(t) });
-      t -= (2 + Math.floor(rand() * 5)) * 3600e3 + Math.floor(rand() * 60) * 60e3;
-    }
-    return out;
-  }
-  function inEpisode(eps, cfg, i) {
-    return eps.some(function (e) { return e[0] === cfg && i >= e[1] && i <= e[2]; });
-  }
-
-  var COLLECTED = new Date("2026-12-01T00:40:00+09:00").getTime();
-
-  var INT_CFGS = ["cfg-a", "cfg-b", "cfg-c", "cfg-d", "cfg-e", "cfg-f", "cfg-g", "cfg-h", "cfg-i", "cfg-j", "cfg-k"];
-  var FPGA_CFGS = ["cfg-b", "cfg-f", "cfg-i"];
-  var FTL_CFGS = ["cfg-a", "cfg-b", "cfg-c", "cfg-d", "cfg-e", "cfg-f", "cfg-g", "cfg-h", "cfg-m", "cfg-n"];
-  var REG_TOTAL = { "cfg-a": 131, "cfg-b": 131, "cfg-c": 118, "cfg-d": 118, "cfg-e": 96, "cfg-f": 142, "cfg-g": 142, "cfg-h": 87, "cfg-m": 64, "cfg-n": 64 };
-
-  var TC_POOL = ["gc_background", "read_retry", "wear_leveling", "power_loss_recovery", "trim_unmap", "seq_write_mixed", "rand_read_qd32", "bad_block_replace", "meta_flush", "thermal_throttle", "slc_cache_fold", "format_nvm", "open_block_scan"];
-
-  /* 하루 단위로 묶어, 그날의 최신 commit부터 거슬러 올라가며 수행하고 문제가 없는 commit을 만나면 그 이전은 생략한다 (DP-3) */
-  function applyBatch(commits, isClean, onSkip) {
-    var day = null, cleanSha = null;
-    commits.forEach(function (c) {
-      var d = c.time.toDateString();
-      if (d !== day) { day = d; cleanSha = null; }
-      if (cleanSha) { onSkip(c, cleanSha); return; }
-      if (isClean(c)) cleanSha = c.sha;
-    });
-  }
-
-  function makeIntegration() {
-    var rand = mulberry(20261201);
-    var commits = makeCommits(rand, 46, COLLECTED - 5 * 3600e3);
-    var buildEps = [["cfg-h", 0, 1], ["cfg-c", 27, 27]];
-    var tbEps = [["cfg-d", 0, 6], ["cfg-j", 5, 5], ["cfg-a", 18, 21], ["cfg-g", 33, 36]];
-    var fpgaEps = [["cfg-f", 3, 5], ["cfg-i", 24, 24]];
-    commits.forEach(function (c, i) {
-      c.cells = {};
-      INT_CFGS.forEach(function (cfg) {
-        var hasFpga = FPGA_CFGS.indexOf(cfg) >= 0;
-        var build = inEpisode(buildEps, cfg, i) ? "fail" : "ok";
-        var tb, fpga;
-        if (build === "fail") { tb = "skip"; fpga = hasFpga ? "skip" : "none"; }
-        else {
-          tb = inEpisode(tbEps, cfg, i) || rand() < 0.015 ? "fail" : "ok";
-          fpga = hasFpga ? (inEpisode(fpgaEps, cfg, i) ? "fail" : "ok") : "none";
-        }
-        c.cells[cfg] = { build: build, tb: tb, fpga: fpga };
-      });
-    });
-    applyBatch(commits, function (c) {
-      return INT_CFGS.every(function (cfg) {
-        var x = c.cells[cfg];
-        return [x.build, x.tb, x.fpga].every(function (s) { return s === "ok" || s === "none"; });
-      });
-    }, function (c, sha) { c.omitBy = sha; });
-    return commits;
-  }
-  function makeFtl() {
-    var rand = mulberry(77123);
-    var commits = makeCommits(rand, 38, COLLECTED - 7 * 3600e3);
-    var regEps = [["cfg-m", 0, 3, 3], ["cfg-c", 2, 2, 1], ["cfg-e", 14, 17, 7], ["cfg-n", 22, 22, 2], ["cfg-a", 29, 31, 12]];
-    /* sync 실패 사유: [대상(구성 이름 또는 빈 값), 내용] */
-    var syncFails = {
-      0: [["cfg-e", "arm build 실패"]],
-      6: [["cfg-b", "testbed 테스트 실패"], ["cfg-f", "testbed 테스트 실패"]],
-      7: [["cfg-b", "testbed 테스트 실패"]],
-      19: [["", "iomonkey 실패"]],
-      20: [["", "iomonkey 실패"], ["cfg-k", "arm build 실패"]]
-    };
-    commits.forEach(function (c, i) {
-      c.cells = {};
-      FTL_CFGS.forEach(function (cfg, ci) {
-        var ep = regEps.filter(function (e) { return e[0] === cfg && i >= e[1] && i <= e[2]; })[0];
-        var total = REG_TOTAL[cfg], nf = ep ? ep[3] : 0, failed = [];
-        for (var k = 0; k < nf; k++) {
-          failed.push(TC_POOL[(ci * 5 + k * 3) % TC_POOL.length] + "_" + ("00" + (11 + (ci * 37 + k * 53) % 180)).slice(-3));
-        }
-        c.cells[cfg] = { pass: total - nf, total: total, failed: failed };
-      });
-      c.sync = { state: syncFails[i] ? "fail" : "ok", reasons: syncFails[i] || [] };
-    });
-    applyBatch(commits, function (c) { return c.sync.state === "ok"; }, function (c, sha) { c.sync = { state: "omit", by: sha, reasons: [] }; });
-    return commits;
-  }
-
-  var REPOS = {
-    "integration": { kind: "int", cfgs: INT_CFGS, commits: makeIntegration() },
-    "integration-ftl": { kind: "ftl", cfgs: FTL_CFGS, commits: makeFtl() }
-  };
+  /* 화면을 열 때와 표의 끝에 이르렀을 때 한 번에 읽어 두는 commit의 수 (DP-5) */
+  var CHUNK = 100;
+  var REPOS = ["integration", "integration-ftl"];
 
   /* ---------- DOM 도우미 ---------- */
   function el(tag, cls, text) {
@@ -360,39 +260,105 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
   }
   function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
   function pad(v) { return (v < 10 ? "0" : "") + v; }
-  function fmt(d) { return pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function fmt(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    return pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+  function short(sha) { return String(sha || "").slice(0, 7); }
 
-  var GLYPH = { ok: "✓", fail: "✕", skip: "–", none: "" };
-  var WORD = { ok: "성공", fail: "실패", skip: "미수행", none: "대상 아님" };
-  var TONE = { ok: "t-ok", fail: "t-fail", skip: "t-idle", none: "t-idle" };
+  /* 결과 데이터의 값(DP-4)을 화면의 표지와 문구로 옮긴다 */
+  var CLS = { pass: "ok", fail: "fail", not_run: "skip" };
+  var GLYPH = { pass: "✓", fail: "✕", not_run: "–" };
+  var WORD = { pass: "성공", fail: "실패", not_run: "미수행", omitted: "생략" };
+  var SYNC_KIND = { build: "arm build 실패", testbed: "testbed 테스트 실패", iomonkey: "iomonkey 실패" };
+
+  /* ---------- 데이터 읽기 ---------- */
+  var state = {
+    base: "data/",      /* 데이터 파일을 읽는 폴더. data/가 없으면 example/로 바뀐다 */
+    example: false,
+    config: null,
+    days: [],           /* 목록 파일의 날짜들 (최신 순) */
+    loaded: 0,          /* days 가운데 앞에서부터 읽어 둔 날짜의 수 */
+    commits: { "integration": [], "integration-ftl": [] },
+    collectedAt: null,
+    loading: false
+  };
+  function getJson(url) {
+    return fetch(url, { cache: "no-cache" }).then(function (r) {
+      if (!r.ok) throw new Error(url + " (" + r.status + ")");
+      return r.json();
+    });
+  }
+  /* from번째 날짜부터 읽어서, 저장소 repo의 commit이 n개 이상 모이는 날짜의 끝 위치를 구한다 */
+  function daysNeeded(from, repo, n) {
+    var sum = 0, i = from;
+    while (i < state.days.length && sum < n) { sum += state.days[i][repo] || 0; i++; }
+    return i;
+  }
+  function loadDays(end) {
+    var part = state.days.slice(state.loaded, end);
+    if (!part.length) return Promise.resolve();
+    state.loading = true;
+    return Promise.all(part.map(function (d) { return getJson(state.base + d.date + ".json"); })).then(function (files) {
+      files.forEach(function (f) {
+        if (!state.collectedAt) state.collectedAt = f.finished_at || f.started_at;
+        REPOS.forEach(function (repo) {
+          (f[repo] || []).forEach(function (c) { state.commits[repo].push(c); });
+        });
+      });
+      state.loaded = end;
+      state.loading = false;
+    }, function (err) { state.loading = false; throw err; });
+  }
+  function loadIndex() {
+    return getJson("data/index.json").catch(function () {
+      state.base = "example/";
+      state.example = true;
+      return getJson("example/index.json");
+    });
+  }
 
   /* ---------- 판정 ---------- */
-  function statesOf(repo, c) {
-    if (c.omitBy) return [];
+  var current = "integration", openSha = null;
+  function columns() { return state.config[current] || []; }
+  function isOmitted(c) { return current === "integration" && c.status === "omitted"; }
+  function regState(x) { return x.failed === 0 ? "pass" : "fail"; }
+  function statesOf(c) {
     var out = [];
-    repo.cfgs.forEach(function (cfg) {
-      var x = c.cells[cfg];
-      if (repo.kind === "int") out.push(x.build, x.tb, x.fpga);
-      else out.push(x.pass === x.total ? "ok" : "fail");
-    });
-    if (repo.kind === "ftl" && c.sync.state !== "omit") out.push(c.sync.state);
+    if (current === "integration") {
+      if (c.status === "omitted") return out;
+      columns().forEach(function (cfg) {
+        var x = (c.configs || {})[cfg.name];
+        if (!x) return;
+        ["build", "testbed", "fpga"].forEach(function (k) { if (x[k]) out.push(x[k]); });
+      });
+    } else {
+      columns().forEach(function (cfg) {
+        var x = (c.regression || {})[cfg.name];
+        if (x) out.push(regState(x));
+      });
+      if (c.sync && c.sync.status !== "omitted") out.push(c.sync.status);
+    }
     return out;
   }
-  function countsOf(repo, c) {
-    var n = { ok: 0, fail: 0, skip: 0 };
-    statesOf(repo, c).forEach(function (s) { if (s !== "none") n[s]++; });
+  function countsOf(c) {
+    var n = { pass: 0, fail: 0, not_run: 0 };
+    statesOf(c).forEach(function (s) { if (n[s] != null) n[s]++; });
     return n;
   }
-  function tally(repo, c, pick) {
+  function tally(c, pick) {
     var t = { ok: 0, total: 0 };
-    repo.cfgs.forEach(function (cfg) {
-      var s = pick(c.cells[cfg]);
-      if (s === "none") return;
+    columns().forEach(function (cfg) {
+      var s = pick(cfg);
+      if (!s) return;
       t.total++;
-      if (s === "ok") t.ok++;
+      if (s === "pass") t.ok++;
     });
     return t;
   }
+
+  /* ---------- 표지 ---------- */
   function omitEl(tip) {
     var m = el("span", "omit", "생략");
     m.title = tip;
@@ -400,23 +366,44 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
   }
   function countsEl(n) {
     var box = el("span", "counts");
-    [["ok", "성공"], ["fail", "실패"], ["skip", "미수행"]].forEach(function (k, i) {
+    [["pass", "c-ok"], ["fail", "c-fail"], ["not_run", "c-skip"]].forEach(function (k, i) {
       if (i) box.appendChild(el("i", null, "/"));
-      box.appendChild(el("b", "c-" + k[0] + (n[k[0]] ? "" : " zero"), String(n[k[0]])));
+      box.appendChild(el("b", k[1] + (n[k[0]] ? "" : " zero"), String(n[k[0]])));
     });
-    box.title = "성공 " + n.ok + " / 실패 " + n.fail + " / 미수행 " + n.skip;
+    box.title = "성공 " + n.pass + " / 실패 " + n.fail + " / 미수행 " + n.not_run;
     box.setAttribute("aria-label", box.title);
+    return box;
+  }
+  function sampleMark(value) {
+    var m = el("span", "mark " + CLS[value]);
+    m.appendChild(el("span", null, GLYPH[value]));
+    return m;
+  }
+  function mark(value, label) {
+    if (!CLS[value]) return el("span", "mark none");
+    var m = sampleMark(value);
+    m.title = label + ": " + WORD[value];
+    m.setAttribute("role", "img");
+    m.setAttribute("aria-label", m.title);
+    return m;
+  }
+  function regEl(ok, fail, total, zeroFail) {
+    var box = el("span", "reg");
+    box.appendChild(el("b", "r-ok", ok));
+    box.appendChild(el("i", null, "/"));
+    box.appendChild(el("b", "r-fail" + (zeroFail ? " zero" : ""), fail));
+    box.appendChild(el("i", null, "/"));
+    box.appendChild(el("b", "r-total", total));
     return box;
   }
 
   /* ---------- 렌더링 ---------- */
-  var current = "integration", openSha = null;
   var tabsEl = document.getElementById("tabs");
   var thead = document.querySelector("#table thead"), tbody = document.querySelector("#table tbody");
 
   function renderTabs() {
     clear(tabsEl);
-    Object.keys(REPOS).forEach(function (name) {
+    REPOS.forEach(function (name) {
       var b = el("button", "tab", name);
       b.type = "button"; b.id = "tab-" + name;
       b.setAttribute("role", "tab");
@@ -435,25 +422,35 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
     s.appendChild(v);
     return s;
   }
+  function wordStat(label, value) {
+    var s = el("div", "stat");
+    s.appendChild(el("span", "label", label));
+    s.appendChild(el("span", "stat-value" + (value === "fail" ? " t-fail" : ""), WORD[value] || ""));
+    return s;
+  }
   function renderSummary() {
-    var repo = REPOS[current], c = repo.commits[0], box = document.getElementById("summary");
+    var c = state.commits[current][0], box = document.getElementById("summary");
     clear(box);
+    if (!c) { box.appendChild(el("p", "t-idle", "표시할 commit이 없습니다.")); return; }
     var head = el("div", "summary-head");
     head.appendChild(el("span", "label", "최신 commit"));
-    head.appendChild(el("span", "summary-sha", c.sha));
-    head.appendChild(el("span", "summary-when", fmt(c.time)));
+    head.appendChild(el("span", "summary-sha", short(c.sha)));
+    head.appendChild(el("span", "summary-when", fmt(c.committed_at)));
     box.appendChild(head);
     var stats = el("div", "stats");
-    if (repo.kind === "int") {
-      stats.appendChild(stat("ARM BUILD", tally(repo, c, function (x) { return x.build; })));
-      stats.appendChild(stat("TESTBED 테스트", tally(repo, c, function (x) { return x.tb; })));
-      stats.appendChild(stat("FPGA 테스트", tally(repo, c, function (x) { return x.fpga; })));
+    if (current === "integration") {
+      if (c.status === "omitted") {
+        stats.appendChild(wordStat("결과", "omitted"));
+      } else {
+        var cfgs = c.configs || {};
+        ["build", "testbed", "fpga"].forEach(function (k, i) {
+          stats.appendChild(stat(["ARM BUILD", "TESTBED 테스트", "FPGA 테스트"][i], tally(c, function (cfg) { return (cfgs[cfg.name] || {})[k]; })));
+        });
+      }
     } else {
-      var s = el("div", "stat");
-      s.appendChild(el("span", "label", "SYNC"));
-      s.appendChild(el("span", "stat-value" + (c.sync.state === "fail" ? " t-fail" : ""), WORD[c.sync.state]));
-      stats.appendChild(s);
-      stats.appendChild(stat("REGRESSION", tally(repo, c, function (x) { return x.pass === x.total ? "ok" : "fail"; })));
+      stats.appendChild(wordStat("SYNC", (c.sync || {}).status));
+      var reg = c.regression || {};
+      stats.appendChild(stat("REGRESSION", tally(c, function (cfg) { return reg[cfg.name] ? regState(reg[cfg.name]) : null; })));
     }
     box.appendChild(stats);
   }
@@ -470,26 +467,25 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
     });
     return row;
   }
-  function sampleMark(state) { var m = el("span", "mark " + state); m.appendChild(el("span", null, GLYPH[state])); return m; }
   function renderGuide() {
-    var box = document.getElementById("guide"), kind = REPOS[current].kind;
+    var box = document.getElementById("guide");
     clear(box);
-    if (kind === "int") {
+    if (current === "integration") {
       box.appendChild(guideGroup("테스트 종류", [
         { node: el("span", "key", "B"), text: "arm build" },
         { node: el("span", "key", "T"), text: "testbed" },
         { node: el("span", "key", "F"), text: "fpga", note: "지정한 제품 구성에만 수행" }
       ]));
       box.appendChild(guideGroup("결과", [
-        { node: sampleMark("ok"), text: "성공" },
+        { node: sampleMark("pass"), text: "성공" },
         { node: sampleMark("fail"), text: "실패" },
-        { node: sampleMark("skip"), text: "미수행", note: "build가 실패하여 투입하지 못함" },
+        { node: sampleMark("not_run"), text: "미수행", note: "build가 실패하여 투입하지 못함" },
         { node: omitEl("이후 commit에서 문제가 없어 투입하지 않음") }
       ]));
     } else {
       box.appendChild(guideGroup("Sync", [
         { node: el("span", "label", "SYNC") },
-        { node: sampleMark("ok"), text: "성공" },
+        { node: sampleMark("pass"), text: "성공" },
         { node: sampleMark("fail"), text: "실패" },
         { node: omitEl("이후 commit에서 Sync가 성공하여 수행하지 않음") }
       ]));
@@ -501,7 +497,7 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
   }
 
   function renderHead() {
-    var repo = REPOS[current], two = repo.kind === "ftl";
+    var two = current === "integration-ftl", cols = columns();
     clear(thead);
     var tr = el("tr");
     ["commit", "날짜", "결과"].forEach(function (t) {
@@ -515,20 +511,20 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
       s.rowSpan = 2; s.scope = "col";
       tr.appendChild(s);
       var g = el("th", "group span", "REGRESSION");
-      g.colSpan = repo.cfgs.length; g.scope = "colgroup";
+      g.colSpan = Math.max(1, cols.length); g.scope = "colgroup";
       tr.appendChild(g);
       thead.appendChild(tr);
       cfgRow = el("tr", "r2");
     }
-    repo.cfgs.forEach(function (cfg) {
+    cols.forEach(function (cfg) {
       var th = el("th");
       th.scope = "col";
-      th.appendChild(el("span", "cfg-name", cfg));
-      if (repo.kind === "int") {
+      th.appendChild(el("span", "cfg-name", cfg.name));
+      if (!two) {
         var sub = el("span", "cfg-sub");
         sub.appendChild(el("i", null, "B"));
         sub.appendChild(el("i", null, "T"));
-        sub.appendChild(el("i", null, FPGA_CFGS.indexOf(cfg) >= 0 ? "F" : ""));
+        sub.appendChild(el("i", null, cfg.fpga ? "F" : ""));
         th.appendChild(sub);
       }
       cfgRow.appendChild(th);
@@ -536,147 +532,126 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
     thead.appendChild(cfgRow);
   }
 
-  function mark(state, label) {
-    var m = el("span", "mark " + state);
-    if (state !== "none") {
-      m.title = label + ": " + WORD[state];
-      m.setAttribute("role", "img");
-      m.setAttribute("aria-label", m.title);
-      m.appendChild(el("span", null, GLYPH[state]));
-    }
-    return m;
-  }
-  function regEl(ok, fail, total, zeroFail) {
-    var box = el("span", "reg");
-    box.appendChild(el("b", "r-ok", ok));
-    box.appendChild(el("i", null, "/"));
-    box.appendChild(el("b", "r-fail" + (zeroFail ? " zero" : ""), fail));
-    box.appendChild(el("i", null, "/"));
-    box.appendChild(el("b", "r-total", total));
-    return box;
-  }
-  function cellEl(repo, cfg, x) {
-    if (repo.kind === "int") {
+  function cellEl(cfg, c) {
+    if (current === "integration") {
+      var x = (c.configs || {})[cfg.name];
+      if (!x) return null;
       var g = el("span", "marks");
-      g.appendChild(mark(x.build, cfg + " arm build"));
-      g.appendChild(mark(x.tb, cfg + " testbed"));
-      g.appendChild(mark(x.fpga, cfg + " fpga"));
+      g.appendChild(mark(x.build, cfg.name + " arm build"));
+      g.appendChild(mark(x.testbed, cfg.name + " testbed"));
+      g.appendChild(mark(x.fpga, cfg.name + " fpga"));
       return g;
     }
-    var r = regEl(String(x.pass), String(x.total - x.pass), String(x.total), x.pass === x.total);
-    r.title = cfg + ": 성공 " + x.pass + " / 실패 " + (x.total - x.pass) + " / 전체 " + x.total;
-    return r;
+    var r = (c.regression || {})[cfg.name];
+    if (!r) return null;
+    var box = regEl(String(r.passed), String(r.failed), String(r.total), r.failed === 0);
+    box.title = cfg.name + ": 성공 " + r.passed + " / 실패 " + r.failed + " / 전체 " + r.total;
+    return box;
   }
-  function detailRow(repo, c) {
-    var tr = el("tr", "detail"), td = el("td");
-    td.colSpan = repo.cfgs.length + 3 + (repo.kind === "ftl" ? 1 : 0);
-    if (repo.kind === "int") {
-      var notOk = function (s) { return s === "fail" || s === "skip"; };
-      var badCfgs = repo.cfgs.filter(function (cfg) {
-        var x = c.cells[cfg];
-        return [x.build, x.tb, x.fpga].some(notOk);
-      });
-      if (!badCfgs.length) {
-        td.appendChild(el("p", "t-idle", "실패한 항목이 없습니다."));
-      } else {
-        var grid = el("div", "detail-grid");
-        badCfgs.forEach(function (cfg) {
-          var x = c.cells[cfg], card = el("div", "card"), dl = el("dl");
-          card.appendChild(el("h4", null, cfg));
-          [["arm build", x.build], ["testbed", x.tb], ["fpga", x.fpga]].forEach(function (p) {
-            if (!notOk(p[1])) return;
-            dl.appendChild(el("dt", null, p[0]));
-            dl.appendChild(el("dd", TONE[p[1]], p[1] === "skip" ? "미수행 (build 실패)" : WORD[p[1]]));
-          });
-          card.appendChild(dl);
-          grid.appendChild(card);
+
+  function detailRow(c) {
+    var cols = columns(), tr = el("tr", "detail"), td = el("td");
+    td.colSpan = cols.length + 3 + (current === "integration-ftl" ? 1 : 0);
+    var cards = [];
+    if (current === "integration") {
+      cols.forEach(function (cfg) {
+        var x = (c.configs || {})[cfg.name];
+        if (!x) return;
+        var lines = [["arm build", x.build], ["testbed", x.testbed], ["fpga", x.fpga]].filter(function (p) { return p[1] === "fail" || p[1] === "not_run"; });
+        if (!lines.length) return;
+        var card = el("div", "card"), dl = el("dl");
+        card.appendChild(el("h4", null, cfg.name));
+        lines.forEach(function (p) {
+          dl.appendChild(el("dt", null, p[0]));
+          dl.appendChild(el("dd", p[1] === "fail" ? "t-fail" : "t-idle", p[1] === "not_run" ? "미수행 (build 실패)" : WORD[p[1]]));
         });
-        td.appendChild(grid);
-      }
+        card.appendChild(dl);
+        cards.push(card);
+      });
     } else {
-      var box = el("div", "card"), h = el("h4", "plain", "integration 반영");
-      box.appendChild(el("span", "label", "SYNC"));
-      box.appendChild(h);
-      box.appendChild(el("span", "fail-count", "실패"));
-      if (c.sync.state === "ok") {
-        box.appendChild(el("p", "t-idle", "integration에 반영했을 때 문제가 없습니다."));
-      } else {
-        var ul = el("ul", "reason-list");
-        c.sync.reasons.forEach(function (r) {
+      var sync = c.sync || {};
+      if (sync.status === "fail") {
+        var sc = el("div", "card"), ul = el("ul", "reason-list");
+        sc.appendChild(el("span", "label", "SYNC"));
+        sc.appendChild(el("h4", "plain", "integration 반영"));
+        sc.appendChild(el("span", "fail-count", "실패"));
+        (sync.failures || []).forEach(function (f) {
           var li = el("li");
-          if (r[0]) { li.appendChild(el("b", null, r[0])); li.appendChild(document.createTextNode(" · ")); }
-          li.appendChild(document.createTextNode(r[1]));
+          if (f.config) { li.appendChild(el("b", null, f.config)); li.appendChild(document.createTextNode(" · ")); }
+          li.appendChild(document.createTextNode(SYNC_KIND[f.kind] || String(f.kind)));
           ul.appendChild(li);
         });
-        box.appendChild(ul);
+        sc.appendChild(ul);
+        cards.push(sc);
       }
-      var bad = repo.cfgs.filter(function (cfg) { return c.cells[cfg].failed.length; });
-      var wrap = el("div", "ftl-detail");
-      if (!bad.length && c.sync.state !== "fail") {
-        wrap.appendChild(el("p", "t-idle", "실패한 항목이 없습니다."));
-      } else {
-        var grid2 = el("div", "detail-grid");
-        if (c.sync.state === "fail") grid2.appendChild(box);
-        bad.forEach(function (cfg) {
-          var x = c.cells[cfg], card = el("div", "card"), ul2 = el("ul", "tc-list");
-          card.appendChild(el("span", "label", "REGRESSION"));
-          card.appendChild(el("h4", null, cfg));
-          card.appendChild(el("span", "fail-count", "실패 " + x.failed.length + " / 전체 " + x.total));
-          x.failed.forEach(function (n) { ul2.appendChild(el("li", null, n)); });
-          card.appendChild(ul2);
-          grid2.appendChild(card);
-        });
-        wrap.appendChild(grid2);
-      }
-      td.appendChild(wrap);
+      cols.forEach(function (cfg) {
+        var r = (c.regression || {})[cfg.name];
+        if (!r || !r.failed) return;
+        var card = el("div", "card"), list = el("ul", "tc-list");
+        card.appendChild(el("span", "label", "REGRESSION"));
+        card.appendChild(el("h4", null, cfg.name));
+        card.appendChild(el("span", "fail-count", "실패 " + r.failed + " / 전체 " + r.total));
+        (r.failed_tests || []).forEach(function (n) { list.appendChild(el("li", null, n)); });
+        card.appendChild(list);
+        cards.push(card);
+      });
+    }
+    if (!cards.length) {
+      td.appendChild(el("p", "t-idle", "실패한 항목이 없습니다."));
+    } else {
+      var grid = el("div", "detail-grid");
+      cards.forEach(function (card) { grid.appendChild(card); });
+      td.appendChild(grid);
     }
     tr.appendChild(td);
     return tr;
   }
+
   function renderBody() {
-    var repo = REPOS[current];
+    var cols = columns(), list = state.commits[current];
     clear(tbody);
-    repo.commits.forEach(function (c) {
-      var open = c.sha === openSha;
-      var omitted = !!c.omitBy;
+    list.forEach(function (c) {
+      var open = c.sha === openSha, omitted = isOmitted(c);
       var tr = el("tr", "row" + (open ? " open" : "") + (omitted ? " omitted" : ""));
       var td = el("td");
       var btn = el("button", "row-main");
       btn.type = "button";
       btn.setAttribute("aria-expanded", String(open));
       btn.appendChild(el("span", "caret", "▶"));
-      btn.appendChild(el("span", "sha", c.sha));
+      btn.appendChild(el("span", "sha", short(c.sha)));
+      btn.disabled = omitted;
       td.appendChild(btn);
       tr.appendChild(td);
-      tr.appendChild(el("td", "c-when", fmt(c.time)));
+      tr.appendChild(el("td", "c-when", fmt(c.committed_at)));
       var tdr = el("td", "c-res");
-      tdr.appendChild(omitted ? omitEl("이후 commit " + c.omitBy + "에서 문제가 없어 투입하지 않음") : countsEl(countsOf(repo, c)));
+      tdr.appendChild(omitted ? omitEl("이후 commit " + short(c.omitted_by) + "에서 문제가 없어 투입하지 않음") : countsEl(countsOf(c)));
       tr.appendChild(tdr);
-      btn.disabled = omitted;
       if (!omitted) tr.addEventListener("click", function () { openSha = open ? null : c.sha; renderBody(); });
-      if (repo.kind === "ftl") {
-        var sc = el("td", "cell sync-col");
-        sc.appendChild(c.sync.state === "omit" ? omitEl("이후 commit " + c.sync.by + "에서 Sync가 성공하여 수행하지 않음") : mark(c.sync.state, "sync"));
+      if (current === "integration-ftl") {
+        var sync = c.sync || {}, sc = el("td", "cell sync-col");
+        sc.appendChild(sync.status === "omitted" ? omitEl("이후 commit " + short(sync.omitted_by) + "에서 Sync가 성공하여 수행하지 않음") : mark(sync.status, "sync"));
         tr.appendChild(sc);
       }
       if (omitted) {
-        var note = el("td", "omit-note", "이후 commit " + c.omitBy + "에서 문제가 없어 투입하지 않았습니다.");
-        note.colSpan = repo.cfgs.length;
+        var note = el("td", "omit-note", "이후 commit " + short(c.omitted_by) + "에서 문제가 없어 투입하지 않았습니다.");
+        note.colSpan = Math.max(1, cols.length);
         tr.appendChild(note);
       } else {
-        repo.cfgs.forEach(function (cfg) {
-          var cell = el("td", repo.kind === "ftl" ? "cell wide" : "cell");
-          cell.appendChild(cellEl(repo, cfg, c.cells[cfg]));
+        cols.forEach(function (cfg) {
+          var cell = el("td", current === "integration-ftl" ? "cell wide" : "cell"), inner = cellEl(cfg, c);
+          if (inner) cell.appendChild(inner);
           tr.appendChild(cell);
         });
       }
       tbody.appendChild(tr);
-      if (open) tbody.appendChild(detailRow(repo, c));
+      if (open) tbody.appendChild(detailRow(c));
     });
-    document.getElementById("count").textContent = "commit " + repo.commits.length + "개를 최신 순으로 표시합니다.";
+    var more = state.loaded < state.days.length;
+    document.getElementById("count").textContent = "commit " + list.length + "개를 최신 순으로 표시합니다." + (more ? " 표의 끝까지 내려가면 그 이전의 commit을 이어서 읽습니다." : "");
     syncBar();
   }
 
+  /* ---------- 화면 하단의 좌우 슬라이드바 ---------- */
   var scroller = document.getElementById("scroller"), hband = document.getElementById("hband");
   var hbar = document.getElementById("hbar"), thumb = hbar.firstElementChild;
   function syncBar() {
@@ -713,17 +688,45 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
   scroller.addEventListener("scroll", syncBar);
   window.addEventListener("resize", syncBar);
 
-  function select(name) {
-    if (!REPOS[name]) name = "integration";
-    current = name; openSha = null;
-    renderTabs(); renderSummary(); renderGuide(); renderHead(); renderBody();
-    var sc = document.getElementById("scroller");
-    sc.scrollTop = 0; sc.scrollLeft = 0;
+  /* ---------- 표의 끝에 이르면 이전 날짜의 파일을 이어서 읽는다 ---------- */
+  var endMark = document.getElementById("count");
+  function loadMoreIfNeeded() {
+    if (state.loading || state.loaded >= state.days.length) return;
+    if (endMark.getBoundingClientRect().top > window.innerHeight + 200) return;
+    loadDays(daysNeeded(state.loaded, current, CHUNK)).then(function () {
+      renderBody();
+      loadMoreIfNeeded();
+    }, showError);
+  }
+  window.addEventListener("scroll", loadMoreIfNeeded, { passive: true });
+
+  function showError(err) {
+    var box = document.getElementById("summary");
+    clear(box);
+    box.appendChild(el("p", "t-fail", "데이터를 읽지 못했습니다. 이 화면은 파일을 직접 열면 동작하지 않으므로, 저장소 폴더에서 python3 -m http.server를 실행한 뒤 브라우저로 열어야 합니다."));
+    box.appendChild(el("p", "t-idle", String(err && err.message || err)));
   }
 
-  window.addEventListener("hashchange", function () { select(location.hash.slice(1)); });
-  document.getElementById("updated").textContent = "마지막 수집 " + fmt(new Date(COLLECTED));
-  select(location.hash.slice(1) || "integration");
+  function select(name) {
+    if (REPOS.indexOf(name) < 0) name = "integration";
+    current = name; openSha = null;
+    renderTabs(); renderSummary(); renderGuide(); renderHead(); renderBody();
+    scroller.scrollLeft = 0;
+    loadMoreIfNeeded();
+  }
+
+  renderTabs();
+  Promise.all([getJson("config.json"), loadIndex()]).then(function (res) {
+    state.config = res[0];
+    state.days = res[1].days || [];
+    document.getElementById("sample").hidden = !state.example;
+    var end = Math.max.apply(null, REPOS.map(function (repo) { return daysNeeded(0, repo, CHUNK); }));
+    return loadDays(end);
+  }).then(function () {
+    document.getElementById("updated").textContent = state.collectedAt ? "마지막 수집 " + fmt(state.collectedAt) : "";
+    window.addEventListener("hashchange", function () { select(location.hash.slice(1)); });
+    select(location.hash.slice(1) || "integration");
+  }).catch(showError);
 })();
 </script>
 </body>
