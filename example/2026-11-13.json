@@ -1,0 +1,373 @@
+{
+  "finished_at": "2026-11-13T02:49:00+09:00",
+  "integration": [
+    {
+      "committed_at": "2026-11-12T19:08:00+09:00",
+      "configs": {
+        "cfg-a": {
+          "build": "pass",
+          "testbed": "pass"
+        },
+        "cfg-b": {
+          "build": "pass",
+          "fpga": "pass",
+          "testbed": "pass"
+        },
+        "cfg-c": {
+          "build": "pass",
+          "testbed": "pass"
+        },
+        "cfg-d": {
+          "build": "pass",
+          "testbed": "pass"
+        },
+        "cfg-e": {
+          "build": "pass",
+          "testbed": "pass"
+        },
+        "cfg-f": {
+          "build": "pass",
+          "fpga": "pass",
+          "testbed": "pass"
+        },
+        "cfg-g": {
+          "build": "pass",
+          "testbed": "pass"
+        },
+        "cfg-h": {
+          "build": "pass",
+          "testbed": "pass"
+        },
+        "cfg-i": {
+          "build": "pass",
+          "fpga": "pass",
+          "testbed": "pass"
+        },
+        "cfg-j": {
+          "build": "pass",
+          "testbed": "pass"
+        },
+        "cfg-k": {
+          "build": "pass",
+          "testbed": "pass"
+        }
+      },
+      "sha": "31e0ba0987d85b4552de7db1900472c1b5dced55",
+      "status": "done"
+    },
+    {
+      "committed_at": "2026-11-12T17:16:00+09:00",
+      "omitted_by": "31e0ba0987d85b4552de7db1900472c1b5dced55",
+      "sha": "ef168842cb4162bfc9a8aa11ae587542f970f477",
+      "status": "omitted"
+    },
+    {
+      "committed_at": "2026-11-12T15:02:00+09:00",
+      "omitted_by": "31e0ba0987d85b4552de7db1900472c1b5dced55",
+      "sha": "dcb2ed29f4d6ac2bc13e8d128736dc081417ad6f",
+      "status": "omitted"
+    },
+    {
+      "committed_at": "2026-11-12T14:52:00+09:00",
+      "omitted_by": "31e0ba0987d85b4552de7db1900472c1b5dced55",
+      "sha": "d522804a9ed136931db163b05071e9dd39dad793",
+      "status": "omitted"
+    },
+    {
+      "committed_at": "2026-11-12T12:36:00+09:00",
+      "omitted_by": "31e0ba0987d85b4552de7db1900472c1b5dced55",
+      "sha": "0bacb22cfb8d149576e4b1bce92564b248e4b43c",
+      "status": "omitted"
+    },
+    {
+      "committed_at": "2026-11-12T11:58:00+09:00",
+      "omitted_by": "31e0ba0987d85b4552de7db1900472c1b5dced55",
+      "sha": "e860322ffc62516c89bb75e420af07e994e5e19e",
+      "status": "omitted"
+    }
+  ],
+  "integration-ftl": [
+    {
+      "committed_at": "2026-11-12T18:27:00+09:00",
+      "regression": {
+        "cfg-a": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 131,
+          "total": 131
+        },
+        "cfg-b": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 131,
+          "total": 131
+        },
+        "cfg-c": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 118,
+          "total": 118
+        },
+        "cfg-d": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 118,
+          "total": 118
+        },
+        "cfg-e": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 96,
+          "total": 96
+        },
+        "cfg-f": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 142,
+          "total": 142
+        },
+        "cfg-g": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 142,
+          "total": 142
+        },
+        "cfg-h": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 87,
+          "total": 87
+        },
+        "cfg-m": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 64,
+          "total": 64
+        },
+        "cfg-n": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 64,
+          "total": 64
+        }
+      },
+      "sha": "55c93694870adb98cf87b4ef9fd598db1dc49461",
+      "sync": {
+        "status": "pass"
+      }
+    },
+    {
+      "committed_at": "2026-11-12T15:01:00+09:00",
+      "regression": {
+        "cfg-a": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 131,
+          "total": 131
+        },
+        "cfg-b": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 131,
+          "total": 131
+        },
+        "cfg-c": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 118,
+          "total": 118
+        },
+        "cfg-d": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 118,
+          "total": 118
+        },
+        "cfg-e": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 96,
+          "total": 96
+        },
+        "cfg-f": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 142,
+          "total": 142
+        },
+        "cfg-g": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 142,
+          "total": 142
+        },
+        "cfg-h": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 87,
+          "total": 87
+        },
+        "cfg-m": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 64,
+          "total": 64
+        },
+        "cfg-n": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 64,
+          "total": 64
+        }
+      },
+      "sha": "308b97184659ba80718311d8905b0587e5d127bd",
+      "sync": {
+        "omitted_by": "55c93694870adb98cf87b4ef9fd598db1dc49461",
+        "status": "omitted"
+      }
+    },
+    {
+      "committed_at": "2026-11-12T14:00:00+09:00",
+      "regression": {
+        "cfg-a": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 131,
+          "total": 131
+        },
+        "cfg-b": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 131,
+          "total": 131
+        },
+        "cfg-c": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 118,
+          "total": 118
+        },
+        "cfg-d": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 118,
+          "total": 118
+        },
+        "cfg-e": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 96,
+          "total": 96
+        },
+        "cfg-f": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 142,
+          "total": 142
+        },
+        "cfg-g": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 142,
+          "total": 142
+        },
+        "cfg-h": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 87,
+          "total": 87
+        },
+        "cfg-m": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 64,
+          "total": 64
+        },
+        "cfg-n": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 64,
+          "total": 64
+        }
+      },
+      "sha": "1499830813ad69144cb493fa6a348b37b9959783",
+      "sync": {
+        "omitted_by": "55c93694870adb98cf87b4ef9fd598db1dc49461",
+        "status": "omitted"
+      }
+    },
+    {
+      "committed_at": "2026-11-12T12:39:00+09:00",
+      "regression": {
+        "cfg-a": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 131,
+          "total": 131
+        },
+        "cfg-b": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 131,
+          "total": 131
+        },
+        "cfg-c": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 118,
+          "total": 118
+        },
+        "cfg-d": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 118,
+          "total": 118
+        },
+        "cfg-e": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 96,
+          "total": 96
+        },
+        "cfg-f": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 142,
+          "total": 142
+        },
+        "cfg-g": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 142,
+          "total": 142
+        },
+        "cfg-h": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 87,
+          "total": 87
+        },
+        "cfg-m": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 64,
+          "total": 64
+        },
+        "cfg-n": {
+          "failed": 0,
+          "failed_tests": [],
+          "passed": 64,
+          "total": 64
+        }
+      },
+      "sha": "cb0def2ea7f89de6681dcefc00700df381e2b372",
+      "sync": {
+        "omitted_by": "55c93694870adb98cf87b4ef9fd598db1dc49461",
+        "status": "omitted"
+      }
+    }
+  ],
+  "run_date": "2026-11-13",
+  "schema_version": 1,
+  "started_at": "2026-11-13T00:00:00+09:00"
+}
