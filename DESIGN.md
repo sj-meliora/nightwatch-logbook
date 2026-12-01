@@ -96,12 +96,61 @@
 
 ### 미결
 
-- 수집한 결과를 저장하는 파일의 형식과 구성을 정하지 않았다. 대시보드 시안에서 드러난 항목은 다음과 같다.
-  - 공통: commit sha, commit의 날짜와 시각
-  - `integration`: 제품 구성별 arm build, testbed 테스트, fpga 테스트의 결과
-  - `integration-ftl`: 제품 구성별 regression의 성공한 수, 실패한 수, 전체 수와 실패한 TC의 이름, Sync의 결과와 실패한 원인
-- 파일을 commit마다 하나씩 둘지, 저장소마다 하나로 모을지 정하지 않았다.
-- 결과 데이터는 새로 올라온 commit을 가려내는 기준이 된다(DP-3). 따라서 어느 commit의 결과가 기록되어 있는지를 저장소별로 알아낼 수 있어야 하고, 생략한 commit을 기록하는 방법도 형식에 포함해야 한다.
+아래는 검토 중인 형식이며, 모두 제안(미채택)이다.
+
+- 제안(미채택): 결과는 JSON 파일로 저장하고, commit 하나마다 파일 하나를 둔다. 파일의 경로는 `data/<저장소>/<commit sha>.json`이다. commit마다 파일을 나누면 매일 새 파일을 추가하기만 하므로 기존 파일을 고치지 않고, 어느 commit의 결과가 기록되어 있는지를 파일이 있는지로 알 수 있다(DP-3). 워크플로가 중간에 멈추어도 이미 쓴 파일은 온전하게 남는다.
+- 제안(미채택): 저장소마다 목록 파일 `data/<저장소>/index.json`을 둔다. 목록 파일은 commit별 파일에서 만들어 내는 파생 파일이며, commit을 최신 순으로 나열하고 대시보드의 표를 그리는 데 필요한 내용을 모두 담는다. 대시보드는 목록 파일 하나만 읽는다. commit의 순서는 파일의 이름만으로는 알 수 없으므로, 목록 파일이 순서를 담당한다.
+- 제안(미채택): 파일은 키를 정렬하고 들여쓰기를 넣어 저장한다. 파일이 바뀌었을 때 git의 변경 내역만 보고도 무엇이 달라졌는지 읽을 수 있게 하기 위해서다.
+- 제안(미채택): commit sha는 줄이지 않은 40자리로 기록하고, 화면에서만 앞의 7자리로 줄여서 표시한다. 시각은 시간대를 포함한 ISO 8601 형식으로 기록한다.
+- 제안(미채택): 결과의 값은 `pass`(성공), `fail`(실패), `not_run`(미수행), `omitted`(생략)의 네 가지로 적는다. 화면에 표시하는 한글 문구는 대시보드가 정한다.
+- 제안(미채택): 개발자를 식별할 수 있는 정보와 commit의 제목은 기록하지 않는다.
+
+제안(미채택): `integration`의 commit별 파일은 다음과 같다. `status`는 수행한 commit이면 `done`, 생략한 commit이면 `omitted`다. 생략한 commit은 `configs`를 두지 않고, 어느 commit에서 문제가 없어 생략했는지를 `omitted_by`에 적는다. `fpga`는 fpga 테스트의 대상인 제품 구성에만 둔다.
+
+```json
+{
+  "collected_at": "2026-12-01T00:40:00+09:00",
+  "committed_at": "2026-11-30T19:40:00+09:00",
+  "configs": {
+    "cfg-a": { "build": "pass", "testbed": "pass" },
+    "cfg-b": { "build": "pass", "fpga": "pass", "testbed": "fail" },
+    "cfg-h": { "build": "fail", "testbed": "not_run" }
+  },
+  "repo": "integration",
+  "schema_version": 1,
+  "sha": "431c72f0000000000000000000000000000000aa",
+  "status": "done"
+}
+```
+
+제안(미채택): `integration-ftl`의 commit별 파일은 다음과 같다. `regression`은 제품 구성마다 성공한 수, 실패한 수, 전체 수와 실패한 TC의 이름을 적는다. `sync`의 `status`는 `pass`, `fail`, `omitted` 가운데 하나이며, 실패한 경우에는 원인을 `failures`에 적는다. 원인마다 내용(`reason`)을 적고, 특정 제품 구성과 관련된 원인에는 그 구성의 이름(`config`)을 함께 적는다. Sync를 생략한 경우에는 `omitted_by`를 적는다.
+
+```json
+{
+  "collected_at": "2026-12-01T00:40:00+09:00",
+  "committed_at": "2026-11-30T17:40:00+09:00",
+  "regression": {
+    "cfg-a": { "failed": 0, "failed_tests": [], "passed": 131, "total": 131 },
+    "cfg-m": { "failed": 3, "failed_tests": ["bad_block_replace_053", "read_retry_127", "trim_unmap_180"], "passed": 61, "total": 64 }
+  },
+  "repo": "integration-ftl",
+  "schema_version": 1,
+  "sha": "94a46d10000000000000000000000000000000bb",
+  "sync": {
+    "failures": [
+      { "config": "cfg-e", "reason": "arm build 실패" },
+      { "reason": "iomonkey 실패" }
+    ],
+    "status": "fail"
+  }
+}
+```
+
+아직 확인하지 못한 내용은 다음과 같다.
+
+- regression 결과를 수집하는 시점에, 그 commit의 regression이 아직 끝나지 않았을 수 있는지 확인하지 않았다. 그럴 수 있다면 끝나지 않은 결과를 기록하는 방법을 형식에 더해야 한다.
+- Sync가 실패한 원인을 정해진 종류로 분류하여 받을 수 있는지, 자유로운 문장으로만 받을 수 있는지 확인하지 않았다.
+- 목록 파일에 모든 commit을 담으면 commit이 쌓일수록 파일이 커진다. 최근의 commit만 담을지 정하지 않았다.
 
 ## DP-5. 대시보드가 데이터를 읽는 방식
 
