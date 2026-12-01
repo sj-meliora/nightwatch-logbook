@@ -14,7 +14,7 @@
 | DP-1 | 대시보드 화면 | FR-1 ~ FR-5, FR-7 ~ FR-12 | 결정됨 | github.com |
 | DP-2 | 투입 도구의 트리거 방법 | FR-3 ~ FR-6 | 미결 | 사내 |
 | DP-3 | 실행 주기와 대상 commit | FR-12 | 일부 미결 | 사내 |
-| DP-4 | 결과 데이터의 형식 | FR-1 ~ FR-5, FR-7, FR-11 | 미결 | github.com |
+| DP-4 | 결과 데이터의 형식 | FR-1 ~ FR-5, FR-7, FR-11 | 일부 미결 | github.com |
 | DP-5 | 대시보드가 데이터를 읽는 방식 | FR-1, FR-10 | 미결 | github.com |
 | DP-6 | 제품 구성 목록의 형식 | FR-2, FR-5, FR-7 | 미결 | github.com |
 | DP-7 | 저장소 운영 방식 | 없음 | 미결 | github.com |
@@ -73,7 +73,7 @@
 ### 결정
 
 - 투입과 수집은 매일 밤 12시에 시작하는 GitHub Actions 워크플로가 수행한다(FR-12).
-- 새로 올라온 commit은 기록된 결과 데이터를 기준으로 가려낸다. 대상 저장소의 commit 가운데 결과 데이터에 기록되지 않은 commit이 새로 올라온 commit이다. 마지막으로 처리한 위치를 따로 저장하지 않아도 되며, 초기화 이전의 Nightwatch도 같은 방식을 사용했다.
+- 새로 올라온 commit은 기록된 결과 데이터를 기준으로 가려낸다. 대상 저장소의 commit 가운데 결과 데이터의 목록 파일(DP-4)에 기록되지 않은 commit이 새로 올라온 commit이다. 마지막으로 처리한 위치를 따로 저장하지 않아도 되며, 초기화 이전의 Nightwatch도 같은 방식을 사용했다.
 - `integration`의 build와 테스트는 새로 올라온 commit 가운데 가장 최신 commit부터 투입한다. 가장 최신 commit에서 문제가 없으면, 그보다 이전의 새 commit은 투입하지 않고 생략한다. `integration`은 병합된 이후의 상태를 확인하는 성격이어서, 최신 commit이 정상이면 그 이전 commit을 따로 확인할 필요가 작기 때문이다. 이 방식에서는 문제가 없는 날의 투입량이 commit의 수와 관계없이 commit 하나의 분량으로 고정된다.
 - `integration-ftl`의 Sync에도 같은 방식을 적용한다. 가장 최신 commit에서 Sync가 성공하면, 그보다 이전의 새 commit은 Sync를 수행하지 않고 생략한다.
 - `integration-ftl`의 regression 결과는 생략하지 않고, 새로 올라온 모든 commit에 대해 수집한다. commit마다 결과가 변하는 추이를 보는 것이 중요하기 때문이다. regression은 별도 testbed에 이미 투입되어 있는 결과를 가져오는 것이어서, commit마다 수집하더라도 부담이 작다.
@@ -92,65 +92,74 @@
 
 ### 결정
 
-없다.
+- 결과는 JSON 파일로 저장하고, 하루의 실행마다 파일 하나를 둔다. 파일의 경로는 `data/<실행한 날짜>.json`이며, 날짜는 워크플로가 시작한 날짜다. 밤 12시에 시작하므로, 파일의 날짜는 그 안에 담긴 commit들이 올라온 날의 다음 날이 된다.
+- 하루의 파일에는 그 실행에서 다룬 `integration`의 commit과 `integration-ftl`의 commit을 모두 담는다. 워크플로가 하루에 한 번 실행되어 두 저장소를 함께 처리하므로, 실행 한 번의 결과가 파일 하나에 대응한다. commit마다 파일을 나누는 방식보다 파일의 수가 적고, 어느 날의 실행에서 무엇을 했는지를 파일 하나로 볼 수 있다.
+- 파일 안에서 commit은 저장소별 배열에 최신 순으로 나열한다. 생략한 commit도 배열에 넣는다(DP-3).
+- 워크플로는 commit 하나의 처리를 마칠 때마다 그날의 파일에 기록한다. 실행이 중간에 멈추어도 그때까지 처리한 commit의 결과가 남고, 처리하지 못한 commit만 다음 실행에서 다시 대상이 된다(DP-3). 같은 날짜에 워크플로를 다시 실행하면 그 날짜의 파일에 이어서 기록한다.
+- 목록 파일 `data/index.json`을 둔다. 목록 파일은 날짜별 파일에서 만들어 내는 파생 파일이며, 두 저장소의 commit을 각각 최신 순으로 나열하고 대시보드의 표를 그리는 데 필요한 내용을 모두 담는다. 대시보드는 목록 파일 하나만 읽는다. 정적인 게시 환경에서는 화면이 폴더 안의 파일 목록을 알아낼 수 없으므로, 어떤 날짜의 파일이 있는지를 화면이 몰라도 되게 하기 위해서다.
+- 새로 올라온 commit을 가려낼 때(DP-3)에도 목록 파일을 기준으로 한다. 목록 파일에 없는 commit이 새로 올라온 commit이다.
+- 파일은 키를 정렬하고 들여쓰기를 넣어 저장한다. 파일이 바뀌었을 때 git의 변경 내역만 보고도 무엇이 달라졌는지 읽을 수 있게 하기 위해서다.
+- commit sha는 줄이지 않은 40자리로 기록하고, 화면에서만 앞의 7자리로 줄여서 표시한다. 시각은 시간대를 포함한 ISO 8601 형식으로 기록한다.
+- 결과의 값은 `pass`(성공), `fail`(실패), `not_run`(미수행), `omitted`(생략)의 네 가지로 적는다. 화면에 표시하는 한글 문구는 대시보드가 정한다.
+- 개발자를 식별할 수 있는 정보와 commit의 제목은 기록하지 않는다.
+- regression 결과를 수집하는 시점에는 대상 commit의 regression이 모두 끝나 있다고 가정한다. 밤늦게 새 commit이 올라오는 경우가 없기 때문이다. 따라서 끝나지 않은 결과를 나타내는 값은 형식에 두지 않는다.
+- Sync가 실패한 원인은 `build`, `testbed`, `iomonkey`의 세 종류로 분류하여 기록한다.
+
+날짜별 파일은 다음과 같다.
+
+```json
+{
+  "finished_at": "2026-12-01T03:12:00+09:00",
+  "integration": [
+    {
+      "committed_at": "2026-11-30T19:40:00+09:00",
+      "configs": {
+        "cfg-a": { "build": "pass", "testbed": "pass" },
+        "cfg-b": { "build": "pass", "fpga": "pass", "testbed": "fail" },
+        "cfg-h": { "build": "fail", "testbed": "not_run" }
+      },
+      "sha": "431c72f0000000000000000000000000000000aa",
+      "status": "done"
+    },
+    {
+      "committed_at": "2026-11-30T09:03:00+09:00",
+      "omitted_by": "aaee6e20000000000000000000000000000000cc",
+      "sha": "ec0a1fb0000000000000000000000000000000dd",
+      "status": "omitted"
+    }
+  ],
+  "integration-ftl": [
+    {
+      "committed_at": "2026-11-30T17:40:00+09:00",
+      "regression": {
+        "cfg-a": { "failed": 0, "failed_tests": [], "passed": 131, "total": 131 },
+        "cfg-m": { "failed": 3, "failed_tests": ["bad_block_replace_053", "read_retry_127", "trim_unmap_180"], "passed": 61, "total": 64 }
+      },
+      "sha": "94a46d10000000000000000000000000000000bb",
+      "sync": {
+        "failures": [
+          { "config": "cfg-e", "kind": "build" },
+          { "kind": "iomonkey" }
+        ],
+        "status": "fail"
+      }
+    }
+  ],
+  "run_date": "2026-12-01",
+  "schema_version": 1,
+  "started_at": "2026-12-01T00:00:00+09:00"
+}
+```
+
+각 항목의 뜻은 다음과 같다.
+
+- `integration`의 commit: `status`는 수행한 commit이면 `done`, 생략한 commit이면 `omitted`다. 수행한 commit은 `configs`에 제품 구성별 결과를 적는다. `fpga`는 fpga 테스트의 대상인 제품 구성에만 둔다. 생략한 commit은 `configs`를 두지 않고, 어느 commit에서 문제가 없어 생략했는지를 `omitted_by`에 적는다.
+- `integration-ftl`의 commit: `regression`에는 제품 구성마다 성공한 수(`passed`), 실패한 수(`failed`), 전체 수(`total`)와 실패한 TC의 이름(`failed_tests`)을 적는다. `sync`의 `status`는 `pass`, `fail`, `omitted` 가운데 하나다. 실패한 경우에는 원인을 `failures`에 적으며, 원인마다 종류(`kind`)를 적고 특정 제품 구성과 관련된 원인에는 그 구성의 이름(`config`)을 함께 적는다. Sync를 생략한 경우에는 `omitted_by`를 적는다.
 
 ### 미결
 
-아래는 검토 중인 형식이며, 모두 제안(미채택)이다.
-
-- 제안(미채택): 결과는 JSON 파일로 저장하고, commit 하나마다 파일 하나를 둔다. 파일의 경로는 `data/<저장소>/<commit sha>.json`이다. commit마다 파일을 나누면 매일 새 파일을 추가하기만 하므로 기존 파일을 고치지 않고, 어느 commit의 결과가 기록되어 있는지를 파일이 있는지로 알 수 있다(DP-3). 워크플로가 중간에 멈추어도 이미 쓴 파일은 온전하게 남는다.
-- 제안(미채택): 저장소마다 목록 파일 `data/<저장소>/index.json`을 둔다. 목록 파일은 commit별 파일에서 만들어 내는 파생 파일이며, commit을 최신 순으로 나열하고 대시보드의 표를 그리는 데 필요한 내용을 모두 담는다. 대시보드는 목록 파일 하나만 읽는다. commit의 순서는 파일의 이름만으로는 알 수 없으므로, 목록 파일이 순서를 담당한다.
-- 제안(미채택): 파일은 키를 정렬하고 들여쓰기를 넣어 저장한다. 파일이 바뀌었을 때 git의 변경 내역만 보고도 무엇이 달라졌는지 읽을 수 있게 하기 위해서다.
-- 제안(미채택): commit sha는 줄이지 않은 40자리로 기록하고, 화면에서만 앞의 7자리로 줄여서 표시한다. 시각은 시간대를 포함한 ISO 8601 형식으로 기록한다.
-- 제안(미채택): 결과의 값은 `pass`(성공), `fail`(실패), `not_run`(미수행), `omitted`(생략)의 네 가지로 적는다. 화면에 표시하는 한글 문구는 대시보드가 정한다.
-- 제안(미채택): 개발자를 식별할 수 있는 정보와 commit의 제목은 기록하지 않는다.
-
-제안(미채택): `integration`의 commit별 파일은 다음과 같다. `status`는 수행한 commit이면 `done`, 생략한 commit이면 `omitted`다. 생략한 commit은 `configs`를 두지 않고, 어느 commit에서 문제가 없어 생략했는지를 `omitted_by`에 적는다. `fpga`는 fpga 테스트의 대상인 제품 구성에만 둔다.
-
-```json
-{
-  "collected_at": "2026-12-01T00:40:00+09:00",
-  "committed_at": "2026-11-30T19:40:00+09:00",
-  "configs": {
-    "cfg-a": { "build": "pass", "testbed": "pass" },
-    "cfg-b": { "build": "pass", "fpga": "pass", "testbed": "fail" },
-    "cfg-h": { "build": "fail", "testbed": "not_run" }
-  },
-  "repo": "integration",
-  "schema_version": 1,
-  "sha": "431c72f0000000000000000000000000000000aa",
-  "status": "done"
-}
-```
-
-제안(미채택): `integration-ftl`의 commit별 파일은 다음과 같다. `regression`은 제품 구성마다 성공한 수, 실패한 수, 전체 수와 실패한 TC의 이름을 적는다. `sync`의 `status`는 `pass`, `fail`, `omitted` 가운데 하나이며, 실패한 경우에는 원인을 `failures`에 적는다. 원인마다 내용(`reason`)을 적고, 특정 제품 구성과 관련된 원인에는 그 구성의 이름(`config`)을 함께 적는다. Sync를 생략한 경우에는 `omitted_by`를 적는다.
-
-```json
-{
-  "collected_at": "2026-12-01T00:40:00+09:00",
-  "committed_at": "2026-11-30T17:40:00+09:00",
-  "regression": {
-    "cfg-a": { "failed": 0, "failed_tests": [], "passed": 131, "total": 131 },
-    "cfg-m": { "failed": 3, "failed_tests": ["bad_block_replace_053", "read_retry_127", "trim_unmap_180"], "passed": 61, "total": 64 }
-  },
-  "repo": "integration-ftl",
-  "schema_version": 1,
-  "sha": "94a46d10000000000000000000000000000000bb",
-  "sync": {
-    "failures": [
-      { "config": "cfg-e", "reason": "arm build 실패" },
-      { "reason": "iomonkey 실패" }
-    ],
-    "status": "fail"
-  }
-}
-```
-
-아직 확인하지 못한 내용은 다음과 같다.
-
-- regression 결과를 수집하는 시점에, 그 commit의 regression이 아직 끝나지 않았을 수 있는지 확인하지 않았다. 그럴 수 있다면 끝나지 않은 결과를 기록하는 방법을 형식에 더해야 한다.
-- Sync가 실패한 원인을 정해진 종류로 분류하여 받을 수 있는지, 자유로운 문장으로만 받을 수 있는지 확인하지 않았다.
 - 목록 파일에 모든 commit을 담으면 commit이 쌓일수록 파일이 커진다. 최근의 commit만 담을지 정하지 않았다.
+- `data/` 폴더를 어느 브랜치에 둘지는 DP-7에서 정한다.
 
 ## DP-5. 대시보드가 데이터를 읽는 방식
 
@@ -183,7 +192,8 @@
 ### 미결
 
 - github.com에서 고치는 파일과 사내에서 고치는 파일을 어떻게 구분할지 정하지 않았다. bundle로 반입할 때 양쪽에서 고친 내용이 충돌하지 않게 하기 위한 규칙이다.
-- 매일 쌓이는 결과 데이터를 `main` 브랜치에 둘지, 별도의 브랜치에 둘지 정하지 않았다.
+- 매일 쌓이는 결과 데이터(`data/`)를 `main` 브랜치에 둘지, 게시용 브랜치 `gh-pages`에 둘지 정하지 않았다.
+  - 제안(미채택): `gh-pages`에 둔다. `main`에 두면 사내 GHE의 `main`에만 매일 데이터 커밋이 쌓여서 github.com의 `main`과 이력이 갈라지고, bundle로 반입할 때마다 병합이 필요해진다. `main`에는 PR로만 반영한다는 규칙과도 어긋난다. `gh-pages`에 두면 `main`은 양쪽에서 같은 이력을 유지하고, 워크플로는 `main`의 화면 파일과 `data/`를 합쳐서 `gh-pages`에 게시한다. 대신 워크플로가 새로 올라온 commit을 가려낼 때 `gh-pages`의 목록 파일을 읽어 와야 하고, 게시하는 단계가 하나 더 필요하다.
 - 대시보드를 어느 브랜치와 경로로 게시할지 정하지 않았다.
 
 ## DP-8. 결과를 가져오는 방법
