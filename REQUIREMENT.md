@@ -22,7 +22,7 @@ Nightwatch는 외부에서 만들어진 테스트 결과를 수집하는 데에�
 
 ### integration-ftl
 
-- **FR-7**: `integration-ftl`의 commit sha마다, 별도의 testbed에 이미 투입되어 있는 regression의 결과를 수집하여 제품 구성별로 대시보드에 표시한다. `integration-ftl`의 제품 구성 목록은 FR-2의 `integration` 제품 구성 목록과 일부 다를 수 있다. 이 testbed는 FR-4의 외부 testbed와는 다른 것이며, Nightwatch는 여기에 테스트를 투입하지 않고 결과만 수집한다. regression은 제품 구성마다 전체 테스트의 수가 정해져 있으므로, 결과는 성공과 실패의 두 가지로 나누지 않고, 성공한 테스트의 수, 실패한 테스트의 수, 전체 테스트의 수로 표시한다.
+- **FR-7**: `integration-ftl`의 commit sha마다, 별도의 testbed에 이미 투입되어 있는 regression의 결과를 수집하여 제품 구성별로 대시보드에 표시한다. `integration-ftl`의 제품 구성 목록은 FR-2의 `integration` 제품 구성 목록과 일부 다를 수 있다. 이 testbed는 FR-4의 외부 testbed와는 다른 것이며, Nightwatch는 여기에 테스트를 투입하지 않고 결과만 수집한다. regression은 제품 구성마다 전체 테스트의 수가 정해져 있으므로, 결과는 성공과 실패의 두 가지로 나누지 않고, 성공한 테스트의 수, 실패한 테스트의 수, 전체 테스트의 수로 표시한다. 실패한 테스트가 있는 제품 구성에 대해서는 어떤 테스트가 실패했는지 확인할 수 있어야 한다.
 - **FR-11**: `integration-ftl`의 commit sha마다 Sync의 결과를 대시보드에 표시한다. Sync는 `integration-ftl`의 형상을 `integration`에 반영했을 때 문제가 있는지를 나타낸다. Sync의 결과는 제품 구성별로 나누지 않고 commit마다 성공 또는 실패 하나로 표시하며, 실패한 경우에는 그 원인을 확인할 수 있어야 한다. 원인의 예로는 특정 제품 구성의 arm build 실패, testbed 테스트 실패, iomonkey 실패가 있다.
 
 ### 대시보드
