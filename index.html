@@ -164,6 +164,15 @@ tr.open .caret { transform: rotate(90deg); }
 .mark.skip { background: var(--surface); color: var(--idle); box-shadow: inset 0 0 0 1.5px var(--line); }
 .mark.none { background: transparent; }
 
+/* 생략: 이후 commit이 정상이어서 수행하지 않은 경우. 미수행(–)과 구분하기 위해 점선 테두리의 글자 표지를 쓴다 */
+.omit { display: inline-block; padding: 1px 9px; border-radius: 6px; border: 1px dashed var(--faint); color: var(--idle); font-size: var(--fs-label); font-weight: 600; white-space: nowrap; }
+tbody tr.row.omitted { cursor: default; }
+tbody tr.row.omitted:hover td { background: transparent; }
+tr.omitted .caret { visibility: hidden; }
+tr.omitted .sha { font-weight: 500; color: var(--muted); }
+.row-main:disabled { cursor: default; }
+tbody td.omit-note { text-align: left; padding: 9px 14px; color: var(--idle); font-size: var(--fs-sm); }
+
 .reg { display: inline-flex; align-items: baseline; font-family: var(--mono); font-size: var(--fs-sm); white-space: nowrap; }
 .reg b { min-width: 3ch; text-align: right; }
 .reg b.r-fail { min-width: 2ch; }
@@ -270,6 +279,17 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
 
   var TC_POOL = ["gc_background", "read_retry", "wear_leveling", "power_loss_recovery", "trim_unmap", "seq_write_mixed", "rand_read_qd32", "bad_block_replace", "meta_flush", "thermal_throttle", "slc_cache_fold", "format_nvm", "open_block_scan"];
 
+  /* 하루 단위로 묶어, 그날의 최신 commit부터 거슬러 올라가며 수행하고 문제가 없는 commit을 만나면 그 이전은 생략한다 (DP-3) */
+  function applyBatch(commits, isClean, onSkip) {
+    var day = null, cleanSha = null;
+    commits.forEach(function (c) {
+      var d = c.time.toDateString();
+      if (d !== day) { day = d; cleanSha = null; }
+      if (cleanSha) { onSkip(c, cleanSha); return; }
+      if (isClean(c)) cleanSha = c.sha;
+    });
+  }
+
   function makeIntegration() {
     var rand = mulberry(20261201);
     var commits = makeCommits(rand, 46, COLLECTED - 5 * 3600e3);
@@ -290,6 +310,12 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
         c.cells[cfg] = { build: build, tb: tb, fpga: fpga };
       });
     });
+    applyBatch(commits, function (c) {
+      return INT_CFGS.every(function (cfg) {
+        var x = c.cells[cfg];
+        return [x.build, x.tb, x.fpga].every(function (s) { return s === "ok" || s === "none"; });
+      });
+    }, function (c, sha) { c.omitBy = sha; });
     return commits;
   }
   function makeFtl() {
@@ -316,6 +342,7 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
       });
       c.sync = { state: syncFails[i] ? "fail" : "ok", reasons: syncFails[i] || [] };
     });
+    applyBatch(commits, function (c) { return c.sync.state === "ok"; }, function (c, sha) { c.sync = { state: "omit", by: sha, reasons: [] }; });
     return commits;
   }
 
@@ -341,13 +368,14 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
 
   /* ---------- 판정 ---------- */
   function statesOf(repo, c) {
+    if (c.omitBy) return [];
     var out = [];
     repo.cfgs.forEach(function (cfg) {
       var x = c.cells[cfg];
       if (repo.kind === "int") out.push(x.build, x.tb, x.fpga);
       else out.push(x.pass === x.total ? "ok" : "fail");
     });
-    if (repo.kind === "ftl") out.push(c.sync.state);
+    if (repo.kind === "ftl" && c.sync.state !== "omit") out.push(c.sync.state);
     return out;
   }
   function countsOf(repo, c) {
@@ -364,6 +392,11 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
       if (s === "ok") t.ok++;
     });
     return t;
+  }
+  function omitEl(tip) {
+    var m = el("span", "omit", "생략");
+    m.title = tip;
+    return m;
   }
   function countsEl(n) {
     var box = el("span", "counts");
@@ -450,13 +483,15 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
       box.appendChild(guideGroup("결과", [
         { node: sampleMark("ok"), text: "성공" },
         { node: sampleMark("fail"), text: "실패" },
-        { node: sampleMark("skip"), text: "미수행", note: "build가 실패하여 투입하지 못함" }
+        { node: sampleMark("skip"), text: "미수행", note: "build가 실패하여 투입하지 못함" },
+        { node: omitEl("이후 commit에서 문제가 없어 투입하지 않음") }
       ]));
     } else {
       box.appendChild(guideGroup("Sync", [
         { node: el("span", "label", "SYNC") },
         { node: sampleMark("ok"), text: "성공" },
-        { node: sampleMark("fail"), text: "실패" }
+        { node: sampleMark("fail"), text: "실패" },
+        { node: omitEl("이후 commit에서 Sync가 성공하여 수행하지 않음") }
       ]));
       box.appendChild(guideGroup("Regression", [
         { node: el("span", "label", "REGRESSION") },
@@ -577,7 +612,7 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
       }
       var bad = repo.cfgs.filter(function (cfg) { return c.cells[cfg].failed.length; });
       var wrap = el("div", "ftl-detail");
-      if (!bad.length && c.sync.state === "ok") {
+      if (!bad.length && c.sync.state !== "fail") {
         wrap.appendChild(el("p", "t-idle", "실패한 항목이 없습니다."));
       } else {
         var grid2 = el("div", "detail-grid");
@@ -603,7 +638,8 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
     clear(tbody);
     repo.commits.forEach(function (c) {
       var open = c.sha === openSha;
-      var tr = el("tr", "row" + (open ? " open" : ""));
+      var omitted = !!c.omitBy;
+      var tr = el("tr", "row" + (open ? " open" : "") + (omitted ? " omitted" : ""));
       var td = el("td");
       var btn = el("button", "row-main");
       btn.type = "button";
@@ -614,19 +650,26 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
       tr.appendChild(td);
       tr.appendChild(el("td", "c-when", fmt(c.time)));
       var tdr = el("td", "c-res");
-      tdr.appendChild(countsEl(countsOf(repo, c)));
+      tdr.appendChild(omitted ? omitEl("이후 commit " + c.omitBy + "에서 문제가 없어 투입하지 않음") : countsEl(countsOf(repo, c)));
       tr.appendChild(tdr);
-      tr.addEventListener("click", function () { openSha = open ? null : c.sha; renderBody(); });
+      btn.disabled = omitted;
+      if (!omitted) tr.addEventListener("click", function () { openSha = open ? null : c.sha; renderBody(); });
       if (repo.kind === "ftl") {
         var sc = el("td", "cell sync-col");
-        sc.appendChild(mark(c.sync.state, "sync"));
+        sc.appendChild(c.sync.state === "omit" ? omitEl("이후 commit " + c.sync.by + "에서 Sync가 성공하여 수행하지 않음") : mark(c.sync.state, "sync"));
         tr.appendChild(sc);
       }
-      repo.cfgs.forEach(function (cfg) {
-        var cell = el("td", repo.kind === "ftl" ? "cell wide" : "cell");
-        cell.appendChild(cellEl(repo, cfg, c.cells[cfg]));
-        tr.appendChild(cell);
-      });
+      if (omitted) {
+        var note = el("td", "omit-note", "이후 commit " + c.omitBy + "에서 문제가 없어 투입하지 않았습니다.");
+        note.colSpan = repo.cfgs.length;
+        tr.appendChild(note);
+      } else {
+        repo.cfgs.forEach(function (cfg) {
+          var cell = el("td", repo.kind === "ftl" ? "cell wide" : "cell");
+          cell.appendChild(cellEl(repo, cfg, c.cells[cfg]));
+          tr.appendChild(cell);
+        });
+      }
       tbody.appendChild(tr);
       if (open) tbody.appendChild(detailRow(repo, c));
     });
