@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nightwatch</title>
+<!-- 대시보드 시안: 화면에 표시되는 commit과 결과는 이 파일 안에서 만드는 예시 데이터이며, 실제 데이터를 읽지 않는다. 외부 자원을 쓰지 않는다. -->
+<style>
+/* 기본값 정리 */
+body { margin: 0; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+
+/* 배치: 브랜드 줄 → 저장소 탭 → 최신 commit 요약 상자 → (제목 · 범례) 줄 → commit(행) × 제품 구성(열) 표. 표는 상자 안에서 세로·가로로 스크롤하고 머리글은 고정한다. 밝은 단일 테마이며 외부 자원을 쓰지 않는다. */
+:root {
+  color-scheme: light;
+  --bg: #f8f9fb;
+  --surface: #ffffff;
+  --sunk: #eef1f5;
+  --line: #dfe4ea;
+  --ink: #17212d;
+  --muted: #5a6878;
+  --accent: #2757c9;
+  --accent-soft: #eaf0fc;
+  --ok: #1b7f55;
+  --ok-bg: #e1f3ea;
+  --fail: #c0312b;
+  --fail-bg: #fbe9e7;
+  --idle: #6b7686;
+  --faint: #b4bcc8;
+  --sans: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  --fs-label: 0.8125rem;
+  --fs-sm: 0.875rem;
+  --fs-base: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.625rem;
+  --group-h: 34px;
+}
+html { font-size: 16px; }
+body { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: var(--fs-base); line-height: 1.5; }
+h1, h2, h3, h4, p, dl, dd, ul { margin: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.wrap {
+  max-width: 1480px; margin: 0 auto; padding-block: 24px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 22px;
+}
+.label { font-size: var(--fs-label); font-weight: 600; letter-spacing: 0.06em; color: var(--muted); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+
+/* 브랜드 줄 */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand svg { width: 40px; height: 40px; flex: none; }
+.brand h1 { font-size: var(--fs-xl); font-weight: 700; letter-spacing: -0.01em; }
+.meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: var(--fs-sm); }
+.sample { background: var(--sunk); border-radius: 8px; padding: 4px 12px; }
+
+/* 저장소 탭 */
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.tab {
+  font-family: var(--mono); font-size: var(--fs-lg); font-weight: 600; color: var(--muted);
+  border-bottom: 3px solid transparent; margin-bottom: -1px; padding: 10px 16px;
+}
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* 최신 commit 요약 */
+.summary { display: flex; align-items: center; gap: 14px 40px; flex-wrap: wrap; padding: 18px 22px; }
+.summary-head { align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding-right: 40px; border-right: 1px solid var(--line); }
+.summary-sha { font-family: var(--mono); font-size: var(--fs-lg); font-weight: 600; }
+.summary-when { font-size: var(--fs-sm); color: var(--muted); }
+.stats { display: flex; gap: 14px 40px; flex-wrap: wrap; align-items: center; }
+.stat { display: flex; flex-direction: column; gap: 10px; }
+.stat-value { font-size: var(--fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.stat-value small { font-size: var(--fs-base); font-weight: 500; color: var(--muted); }
+.stat-value.t-fail { color: var(--fail); }
+@media (max-width: 640px) { .summary-head { border-right: 0; padding-right: 0; } }
+
+/* 제목 · 범례 줄 */
+.listhead { display: flex; justify-content: space-between; align-items: center; gap: 10px 16px; flex-wrap: wrap; }
+.listhead h2 { font-size: var(--fs-lg); font-weight: 650; }
+.guide { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.guide-items { display: inline-flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.guide-items + .guide-items { padding-left: 16px; border-left: 1px solid var(--line); }
+.guide-item { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: 600; }
+.key {
+  width: 24px; height: 24px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: var(--fs-label); font-weight: 700; background: var(--accent-soft); color: var(--accent);
+}
+.guide .mark { width: 24px; height: 24px; font-size: var(--fs-label); }
+.guide .reg { font-family: var(--sans); }
+.guide .reg b { min-width: 0; }
+.guide .reg i { padding: 0 3px; }
+
+/* 표: 상자 안에서 세로·가로 스크롤, 머리글 고정 */
+.list { display: flex; flex-direction: column; gap: 12px; }
+.scroller { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.scroller::-webkit-scrollbar { display: none; }
+
+/* 화면 하단에 고정되는 좌우 슬라이드바: 불투명한 띠로 깔아서 표의 내용과 겹쳐 보이지 않게 한다 */
+.hband {
+  position: sticky; bottom: 0; z-index: 4; background: var(--bg); border-top: 1px solid var(--line);
+  margin: 0 -16px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: center; gap: 12px;
+}
+.hband .label { flex: none; }
+.hbar { position: relative; flex: 1; height: 18px; border-radius: 9px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; touch-action: none; }
+.hbar div { position: absolute; top: 3px; bottom: 3px; left: 0; border-radius: 6px; background: #a9b4c4; cursor: grab; }
+.hbar div:hover { background: #8e9bae; }
+.hbar.drag div { cursor: grabbing; background: #7a889d; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
+thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--sunk); border-bottom: 1px solid var(--line);
+  padding: 10px 6px 8px; text-align: center; vertical-align: bottom; font-weight: 600; white-space: nowrap;
+}
+thead tr.r2 th { top: var(--group-h); }
+thead th.lft { text-align: left; padding-left: 12px; }
+thead th.lft:first-child { padding-left: 38px; }
+thead th.group {
+  height: var(--group-h); box-sizing: border-box; padding: 0 6px; vertical-align: middle;
+  font-size: var(--fs-label); letter-spacing: 0.06em; color: var(--accent);
+}
+thead th.group.span { border-bottom-color: var(--faint); }
+.sync-col { border-right: 2px solid var(--faint); min-width: 96px; }
+thead th.group.sync-col { vertical-align: middle; }
+.cfg-name { font-family: var(--mono); font-size: var(--fs-base); display: block; }
+.cfg-sub { display: inline-flex; gap: 4px; margin-top: 4px; }
+.cfg-sub i { width: 26px; font-style: normal; font-size: var(--fs-label); color: var(--accent); font-family: var(--mono); font-weight: 700; }
+tbody td { border-bottom: 1px solid var(--line); padding: 0; text-align: center; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr.row { cursor: pointer; }
+tbody tr.row:hover td { background: var(--bg); }
+tbody tr.row.open td { background: var(--accent-soft); border-bottom-color: transparent; }
+td.cell { padding: 9px 6px; }
+td.cell.wide { padding: 9px 10px; }
+tbody td.c-when { text-align: center; padding: 0 12px; color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; }
+tbody td.c-res { text-align: center; padding: 0 12px; }
+.row-main { width: 100%; display: flex; align-items: center; gap: 12px; padding: 9px 12px 9px 16px; white-space: nowrap; }
+.caret { width: 10px; color: var(--muted); font-size: 0.75rem; transition: transform 0.15s; flex: none; }
+tr.open .caret { transform: rotate(90deg); }
+.sha { font-family: var(--mono); font-weight: 600; }
+
+.counts {
+  background: var(--sunk); border-radius: 999px; padding: 2px 11px; display: inline-flex; align-items: baseline;
+  font-family: var(--mono); font-weight: 700; white-space: nowrap;
+}
+.counts b { min-width: 2ch; text-align: right; font-weight: 700; }
+.counts i { font-style: normal; font-weight: 400; color: var(--faint); }
+.counts .c-ok { color: var(--ok); } .counts .c-fail { color: var(--fail); } .counts .c-skip { color: var(--idle); }
+.counts .zero { color: var(--faint); font-weight: 500; }
+
+.marks { display: inline-flex; gap: 4px; }
+.mark {
+  width: 26px; height: 26px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.9375rem; font-weight: 700; line-height: 1; flex: none;
+}
+.mark.ok { background: var(--ok-bg); color: var(--ok); }
+.mark.fail { background: var(--fail); color: #fff; }
+.mark.skip { background: var(--surface); color: var(--idle); box-shadow: inset 0 0 0 1.5px var(--line); }
+.mark.none { background: transparent; }
+
+.reg { display: inline-flex; align-items: baseline; font-family: var(--mono); font-size: var(--fs-sm); white-space: nowrap; }
+.reg b { min-width: 3ch; text-align: right; }
+.reg b.r-fail { min-width: 2ch; }
+.reg i { font-style: normal; color: var(--faint); }
+.reg .r-ok { color: var(--ok); font-weight: 600; }
+.reg .r-fail { color: var(--fail); font-weight: 700; }
+.reg .r-fail.zero { color: var(--faint); font-weight: 500; }
+.reg .r-total { color: var(--muted); font-weight: 500; }
+
+/* 펼친 상세 */
+tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--line); padding: 4px 16px 18px 38px; text-align: left; }
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.card { background: var(--surface); border-radius: 8px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.card h4 { font-family: var(--mono); font-size: var(--fs-base); }
+.card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: var(--fs-sm); }
+.card dt { color: var(--muted); }
+.card dd { font-weight: 600; }
+.t-ok { color: var(--ok); } .t-fail { color: var(--fail); } .t-idle { color: var(--idle); font-weight: 500; }
+.ftl-detail { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.ftl-detail .label { margin-top: 6px; }
+.ftl-detail .detail-grid { width: 100%; }
+.card h4.plain { font-family: var(--sans); }
+.reason-list { padding-left: 18px; font-size: var(--fs-sm); display: flex; flex-direction: column; gap: 1px; }
+.reason-list b { font-family: var(--mono); }
+.card .fail-count { font-size: var(--fs-sm); font-weight: 600; color: var(--fail); }
+.tc-list { padding-left: 18px; font-family: var(--mono); font-size: var(--fs-sm); display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
+.sync-detail { width: max-content; max-width: min(640px, 100%); background: var(--surface); border-radius: 8px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+.sync-detail h4 { font-size: var(--fs-base); display: flex; align-items: center; gap: 10px; }
+.sync-detail ul { padding-left: 20px; display: flex; flex-direction: column; gap: 2px; }
+.sync-detail li b { font-family: var(--mono); }
+
+.foot { color: var(--muted); font-size: var(--fs-sm); }
+@media (prefers-reduced-motion: reduce) { .caret { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <rect width="40" height="40" rx="10" fill="#2757c9"/>
+        <path d="M25.5 9.5a11 11 0 1 0 5.6 17.9A9.2 9.2 0 0 1 25.5 9.5z" fill="#f6c453"/>
+        <circle cx="29.5" cy="13" r="1.6" fill="#ffffff"/>
+      </svg>
+      <h1>Nightwatch</h1>
+    </div>
+    <div class="meta">
+      <span class="sample">표시된 commit과 결과는 모두 예시입니다</span>
+      <span id="updated"></span>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="저장소" id="tabs"></div>
+
+  <section class="summary box" id="summary" aria-live="polite"></section>
+
+  <section class="list">
+    <div class="listhead">
+      <h2>최근 commit</h2>
+      <div class="guide" id="guide" aria-label="표 읽는 법"></div>
+    </div>
+    <div class="scroller box" id="scroller" tabindex="0"><table id="table"><thead></thead><tbody></tbody></table></div>
+    <div class="hband" id="hband" hidden>
+      <span class="label">좌우 이동</span>
+      <div class="hbar" id="hbar" aria-hidden="true"><div></div></div>
+    </div>
+    <p class="foot" id="count"></p>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- 예시 데이터 생성 (실제 데이터가 아님) ---------- */
+  function mulberry(seed) {
+    return function () {
+      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function makeCommits(rand, n, startMs) {
+    var out = [], t = startMs;
+    for (var i = 0; i < n; i++) {
+      var sha = "";
+      for (var k = 0; k < 7; k++) sha += "0123456789abcdef"[Math.floor(rand() * 16)];
+      out.push({ sha: sha, time: new Date(t) });
+      t -= (2 + Math.floor(rand() * 5)) * 3600e3 + Math.floor(rand() * 60) * 60e3;
+    }
+    return out;
+  }
+  function inEpisode(eps, cfg, i) {
+    return eps.some(function (e) { return e[0] === cfg && i >= e[1] && i <= e[2]; });
+  }
+
+  var COLLECTED = new Date("2026-12-01T00:40:00+09:00").getTime();
+
+  var INT_CFGS = ["cfg-a", "cfg-b", "cfg-c", "cfg-d", "cfg-e", "cfg-f", "cfg-g", "cfg-h", "cfg-i", "cfg-j", "cfg-k"];
+  var FPGA_CFGS = ["cfg-b", "cfg-f", "cfg-i"];
+  var FTL_CFGS = ["cfg-a", "cfg-b", "cfg-c", "cfg-d", "cfg-e", "cfg-f", "cfg-g", "cfg-h", "cfg-m", "cfg-n"];
+  var REG_TOTAL = { "cfg-a": 131, "cfg-b": 131, "cfg-c": 118, "cfg-d": 118, "cfg-e": 96, "cfg-f": 142, "cfg-g": 142, "cfg-h": 87, "cfg-m": 64, "cfg-n": 64 };
+
+  var TC_POOL = ["gc_background", "read_retry", "wear_leveling", "power_loss_recovery", "trim_unmap", "seq_write_mixed", "rand_read_qd32", "bad_block_replace", "meta_flush", "thermal_throttle", "slc_cache_fold", "format_nvm", "open_block_scan"];
+
+  function makeIntegration() {
+    var rand = mulberry(20261201);
+    var commits = makeCommits(rand, 46, COLLECTED - 5 * 3600e3);
+    var buildEps = [["cfg-h", 0, 1], ["cfg-c", 27, 27]];
+    var tbEps = [["cfg-d", 0, 6], ["cfg-j", 5, 5], ["cfg-a", 18, 21], ["cfg-g", 33, 36]];
+    var fpgaEps = [["cfg-f", 3, 5], ["cfg-i", 24, 24]];
+    commits.forEach(function (c, i) {
+      c.cells = {};
+      INT_CFGS.forEach(function (cfg) {
+        var hasFpga = FPGA_CFGS.indexOf(cfg) >= 0;
+        var build = inEpisode(buildEps, cfg, i) ? "fail" : "ok";
+        var tb, fpga;
+        if (build === "fail") { tb = "skip"; fpga = hasFpga ? "skip" : "none"; }
+        else {
+          tb = inEpisode(tbEps, cfg, i) || rand() < 0.015 ? "fail" : "ok";
+          fpga = hasFpga ? (inEpisode(fpgaEps, cfg, i) ? "fail" : "ok") : "none";
+        }
+        c.cells[cfg] = { build: build, tb: tb, fpga: fpga };
+      });
+    });
+    return commits;
+  }
+  function makeFtl() {
+    var rand = mulberry(77123);
+    var commits = makeCommits(rand, 38, COLLECTED - 7 * 3600e3);
+    var regEps = [["cfg-m", 0, 3, 3], ["cfg-c", 2, 2, 1], ["cfg-e", 14, 17, 7], ["cfg-n", 22, 22, 2], ["cfg-a", 29, 31, 12]];
+    /* sync 실패 사유: [대상(구성 이름 또는 빈 값), 내용] */
+    var syncFails = {
+      0: [["cfg-e", "arm build 실패"]],
+      6: [["cfg-b", "testbed 테스트 실패"], ["cfg-f", "testbed 테스트 실패"]],
+      7: [["cfg-b", "testbed 테스트 실패"]],
+      19: [["", "iomonkey 실패"]],
+      20: [["", "iomonkey 실패"], ["cfg-k", "arm build 실패"]]
+    };
+    commits.forEach(function (c, i) {
+      c.cells = {};
+      FTL_CFGS.forEach(function (cfg, ci) {
+        var ep = regEps.filter(function (e) { return e[0] === cfg && i >= e[1] && i <= e[2]; })[0];
+        var total = REG_TOTAL[cfg], nf = ep ? ep[3] : 0, failed = [];
+        for (var k = 0; k < nf; k++) {
+          failed.push(TC_POOL[(ci * 5 + k * 3) % TC_POOL.length] + "_" + ("00" + (11 + (ci * 37 + k * 53) % 180)).slice(-3));
+        }
+        c.cells[cfg] = { pass: total - nf, total: total, failed: failed };
+      });
+      c.sync = { state: syncFails[i] ? "fail" : "ok", reasons: syncFails[i] || [] };
+    });
+    return commits;
+  }
+
+  var REPOS = {
+    "integration": { kind: "int", cfgs: INT_CFGS, commits: makeIntegration() },
+    "integration-ftl": { kind: "ftl", cfgs: FTL_CFGS, commits: makeFtl() }
+  };
+
+  /* ---------- DOM 도우미 ---------- */
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function pad(v) { return (v < 10 ? "0" : "") + v; }
+  function fmt(d) { return pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+
+  var GLYPH = { ok: "✓", fail: "✕", skip: "–", none: "" };
+  var WORD = { ok: "성공", fail: "실패", skip: "미수행", none: "대상 아님" };
+  var TONE = { ok: "t-ok", fail: "t-fail", skip: "t-idle", none: "t-idle" };
+
+  /* ---------- 판정 ---------- */
+  function statesOf(repo, c) {
+    var out = [];
+    repo.cfgs.forEach(function (cfg) {
+      var x = c.cells[cfg];
+      if (repo.kind === "int") out.push(x.build, x.tb, x.fpga);
+      else out.push(x.pass === x.total ? "ok" : "fail");
+    });
+    if (repo.kind === "ftl") out.push(c.sync.state);
+    return out;
+  }
+  function countsOf(repo, c) {
+    var n = { ok: 0, fail: 0, skip: 0 };
+    statesOf(repo, c).forEach(function (s) { if (s !== "none") n[s]++; });
+    return n;
+  }
+  function tally(repo, c, pick) {
+    var t = { ok: 0, total: 0 };
+    repo.cfgs.forEach(function (cfg) {
+      var s = pick(c.cells[cfg]);
+      if (s === "none") return;
+      t.total++;
+      if (s === "ok") t.ok++;
+    });
+    return t;
+  }
+  function countsEl(n) {
+    var box = el("span", "counts");
+    [["ok", "성공"], ["fail", "실패"], ["skip", "미수행"]].forEach(function (k, i) {
+      if (i) box.appendChild(el("i", null, "/"));
+      box.appendChild(el("b", "c-" + k[0] + (n[k[0]] ? "" : " zero"), String(n[k[0]])));
+    });
+    box.title = "성공 " + n.ok + " / 실패 " + n.fail + " / 미수행 " + n.skip;
+    box.setAttribute("aria-label", box.title);
+    return box;
+  }
+
+  /* ---------- 렌더링 ---------- */
+  var current = "integration", openSha = null;
+  var tabsEl = document.getElementById("tabs");
+  var thead = document.querySelector("#table thead"), tbody = document.querySelector("#table tbody");
+
+  function renderTabs() {
+    clear(tabsEl);
+    Object.keys(REPOS).forEach(function (name) {
+      var b = el("button", "tab", name);
+      b.type = "button"; b.id = "tab-" + name;
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(name === current));
+      b.addEventListener("click", function () { location.hash = name; select(name); });
+      tabsEl.appendChild(b);
+    });
+  }
+
+  function stat(label, t) {
+    var s = el("div", "stat");
+    s.appendChild(el("span", "label", label));
+    var v = el("span", "stat-value", String(t.ok));
+    v.appendChild(el("small", null, " / " + t.total));
+    v.title = "성공 " + t.ok + " / 전체 " + t.total;
+    s.appendChild(v);
+    return s;
+  }
+  function renderSummary() {
+    var repo = REPOS[current], c = repo.commits[0], box = document.getElementById("summary");
+    clear(box);
+    var head = el("div", "summary-head");
+    head.appendChild(el("span", "label", "최신 commit"));
+    head.appendChild(el("span", "summary-sha", c.sha));
+    head.appendChild(el("span", "summary-when", fmt(c.time)));
+    box.appendChild(head);
+    var stats = el("div", "stats");
+    if (repo.kind === "int") {
+      stats.appendChild(stat("ARM BUILD", tally(repo, c, function (x) { return x.build; })));
+      stats.appendChild(stat("TESTBED 테스트", tally(repo, c, function (x) { return x.tb; })));
+      stats.appendChild(stat("FPGA 테스트", tally(repo, c, function (x) { return x.fpga; })));
+    } else {
+      var s = el("div", "stat");
+      s.appendChild(el("span", "label", "SYNC"));
+      s.appendChild(el("span", "stat-value" + (c.sync.state === "fail" ? " t-fail" : ""), WORD[c.sync.state]));
+      stats.appendChild(s);
+      stats.appendChild(stat("REGRESSION", tally(repo, c, function (x) { return x.pass === x.total ? "ok" : "fail"; })));
+    }
+    box.appendChild(stats);
+  }
+
+  function guideGroup(title, items) {
+    var row = el("span", "guide-items");
+    row.setAttribute("aria-label", title);
+    items.forEach(function (it) {
+      var item = el("span", "guide-item");
+      item.appendChild(it.node);
+      if (it.text) item.appendChild(document.createTextNode(it.text));
+      if (it.note) item.title = it.note;
+      row.appendChild(item);
+    });
+    return row;
+  }
+  function sampleMark(state) { var m = el("span", "mark " + state); m.appendChild(el("span", null, GLYPH[state])); return m; }
+  function renderGuide() {
+    var box = document.getElementById("guide"), kind = REPOS[current].kind;
+    clear(box);
+    if (kind === "int") {
+      box.appendChild(guideGroup("테스트 종류", [
+        { node: el("span", "key", "B"), text: "arm build" },
+        { node: el("span", "key", "T"), text: "testbed" },
+        { node: el("span", "key", "F"), text: "fpga", note: "지정한 제품 구성에만 수행" }
+      ]));
+      box.appendChild(guideGroup("결과", [
+        { node: sampleMark("ok"), text: "성공" },
+        { node: sampleMark("fail"), text: "실패" },
+        { node: sampleMark("skip"), text: "미수행", note: "build가 실패하여 투입하지 못함" }
+      ]));
+    } else {
+      box.appendChild(guideGroup("Sync", [
+        { node: el("span", "label", "SYNC") },
+        { node: sampleMark("ok"), text: "성공" },
+        { node: sampleMark("fail"), text: "실패" }
+      ]));
+      box.appendChild(guideGroup("Regression", [
+        { node: el("span", "label", "REGRESSION") },
+        { node: regEl("성공", "실패", "전체", false) }
+      ]));
+    }
+  }
+
+  function renderHead() {
+    var repo = REPOS[current], two = repo.kind === "ftl";
+    clear(thead);
+    var tr = el("tr");
+    ["commit", "날짜", "결과"].forEach(function (t) {
+      var th = el("th", t === "commit" ? "lft" : null, t);
+      if (two) th.rowSpan = 2;
+      tr.appendChild(th);
+    });
+    var cfgRow = tr;
+    if (two) {
+      var s = el("th", "group sync-col", "SYNC");
+      s.rowSpan = 2; s.scope = "col";
+      tr.appendChild(s);
+      var g = el("th", "group span", "REGRESSION");
+      g.colSpan = repo.cfgs.length; g.scope = "colgroup";
+      tr.appendChild(g);
+      thead.appendChild(tr);
+      cfgRow = el("tr", "r2");
+    }
+    repo.cfgs.forEach(function (cfg) {
+      var th = el("th");
+      th.scope = "col";
+      th.appendChild(el("span", "cfg-name", cfg));
+      if (repo.kind === "int") {
+        var sub = el("span", "cfg-sub");
+        sub.appendChild(el("i", null, "B"));
+        sub.appendChild(el("i", null, "T"));
+        sub.appendChild(el("i", null, FPGA_CFGS.indexOf(cfg) >= 0 ? "F" : ""));
+        th.appendChild(sub);
+      }
+      cfgRow.appendChild(th);
+    });
+    thead.appendChild(cfgRow);
+  }
+
+  function mark(state, label) {
+    var m = el("span", "mark " + state);
+    if (state !== "none") {
+      m.title = label + ": " + WORD[state];
+      m.setAttribute("role", "img");
+      m.setAttribute("aria-label", m.title);
+      m.appendChild(el("span", null, GLYPH[state]));
+    }
+    return m;
+  }
+  function regEl(ok, fail, total, zeroFail) {
+    var box = el("span", "reg");
+    box.appendChild(el("b", "r-ok", ok));
+    box.appendChild(el("i", null, "/"));
+    box.appendChild(el("b", "r-fail" + (zeroFail ? " zero" : ""), fail));
+    box.appendChild(el("i", null, "/"));
+    box.appendChild(el("b", "r-total", total));
+    return box;
+  }
+  function cellEl(repo, cfg, x) {
+    if (repo.kind === "int") {
+      var g = el("span", "marks");
+      g.appendChild(mark(x.build, cfg + " arm build"));
+      g.appendChild(mark(x.tb, cfg + " testbed"));
+      g.appendChild(mark(x.fpga, cfg + " fpga"));
+      return g;
+    }
+    var r = regEl(String(x.pass), String(x.total - x.pass), String(x.total), x.pass === x.total);
+    r.title = cfg + ": 성공 " + x.pass + " / 실패 " + (x.total - x.pass) + " / 전체 " + x.total;
+    return r;
+  }
+  function detailRow(repo, c) {
+    var tr = el("tr", "detail"), td = el("td");
+    td.colSpan = repo.cfgs.length + 3 + (repo.kind === "ftl" ? 1 : 0);
+    if (repo.kind === "int") {
+      var notOk = function (s) { return s === "fail" || s === "skip"; };
+      var badCfgs = repo.cfgs.filter(function (cfg) {
+        var x = c.cells[cfg];
+        return [x.build, x.tb, x.fpga].some(notOk);
+      });
+      if (!badCfgs.length) {
+        td.appendChild(el("p", "t-idle", "실패한 항목이 없습니다."));
+      } else {
+        var grid = el("div", "detail-grid");
+        badCfgs.forEach(function (cfg) {
+          var x = c.cells[cfg], card = el("div", "card"), dl = el("dl");
+          card.appendChild(el("h4", null, cfg));
+          [["arm build", x.build], ["testbed", x.tb], ["fpga", x.fpga]].forEach(function (p) {
+            if (!notOk(p[1])) return;
+            dl.appendChild(el("dt", null, p[0]));
+            dl.appendChild(el("dd", TONE[p[1]], p[1] === "skip" ? "미수행 (build 실패)" : WORD[p[1]]));
+          });
+          card.appendChild(dl);
+          grid.appendChild(card);
+        });
+        td.appendChild(grid);
+      }
+    } else {
+      var box = el("div", "card"), h = el("h4", "plain", "integration 반영");
+      box.appendChild(el("span", "label", "SYNC"));
+      box.appendChild(h);
+      box.appendChild(el("span", "fail-count", "실패"));
+      if (c.sync.state === "ok") {
+        box.appendChild(el("p", "t-idle", "integration에 반영했을 때 문제가 없습니다."));
+      } else {
+        var ul = el("ul", "reason-list");
+        c.sync.reasons.forEach(function (r) {
+          var li = el("li");
+          if (r[0]) { li.appendChild(el("b", null, r[0])); li.appendChild(document.createTextNode(" · ")); }
+          li.appendChild(document.createTextNode(r[1]));
+          ul.appendChild(li);
+        });
+        box.appendChild(ul);
+      }
+      var bad = repo.cfgs.filter(function (cfg) { return c.cells[cfg].failed.length; });
+      var wrap = el("div", "ftl-detail");
+      if (!bad.length && c.sync.state === "ok") {
+        wrap.appendChild(el("p", "t-idle", "실패한 항목이 없습니다."));
+      } else {
+        var grid2 = el("div", "detail-grid");
+        if (c.sync.state === "fail") grid2.appendChild(box);
+        bad.forEach(function (cfg) {
+          var x = c.cells[cfg], card = el("div", "card"), ul2 = el("ul", "tc-list");
+          card.appendChild(el("span", "label", "REGRESSION"));
+          card.appendChild(el("h4", null, cfg));
+          card.appendChild(el("span", "fail-count", "실패 " + x.failed.length + " / 전체 " + x.total));
+          x.failed.forEach(function (n) { ul2.appendChild(el("li", null, n)); });
+          card.appendChild(ul2);
+          grid2.appendChild(card);
+        });
+        wrap.appendChild(grid2);
+      }
+      td.appendChild(wrap);
+    }
+    tr.appendChild(td);
+    return tr;
+  }
+  function renderBody() {
+    var repo = REPOS[current];
+    clear(tbody);
+    repo.commits.forEach(function (c) {
+      var open = c.sha === openSha;
+      var tr = el("tr", "row" + (open ? " open" : ""));
+      var td = el("td");
+      var btn = el("button", "row-main");
+      btn.type = "button";
+      btn.setAttribute("aria-expanded", String(open));
+      btn.appendChild(el("span", "caret", "▶"));
+      btn.appendChild(el("span", "sha", c.sha));
+      td.appendChild(btn);
+      tr.appendChild(td);
+      tr.appendChild(el("td", "c-when", fmt(c.time)));
+      var tdr = el("td", "c-res");
+      tdr.appendChild(countsEl(countsOf(repo, c)));
+      tr.appendChild(tdr);
+      tr.addEventListener("click", function () { openSha = open ? null : c.sha; renderBody(); });
+      if (repo.kind === "ftl") {
+        var sc = el("td", "cell sync-col");
+        sc.appendChild(mark(c.sync.state, "sync"));
+        tr.appendChild(sc);
+      }
+      repo.cfgs.forEach(function (cfg) {
+        var cell = el("td", repo.kind === "ftl" ? "cell wide" : "cell");
+        cell.appendChild(cellEl(repo, cfg, c.cells[cfg]));
+        tr.appendChild(cell);
+      });
+      tbody.appendChild(tr);
+      if (open) tbody.appendChild(detailRow(repo, c));
+    });
+    document.getElementById("count").textContent = "commit " + repo.commits.length + "개를 최신 순으로 표시합니다.";
+    syncBar();
+  }
+
+  var scroller = document.getElementById("scroller"), hband = document.getElementById("hband");
+  var hbar = document.getElementById("hbar"), thumb = hbar.firstElementChild;
+  function syncBar() {
+    var sw = scroller.scrollWidth, cw = scroller.clientWidth;
+    hband.hidden = sw <= cw + 1;
+    if (hband.hidden) return;
+    var track = hbar.clientWidth, w = Math.max(56, track * cw / sw);
+    thumb.style.width = w + "px";
+    thumb.style.transform = "translateX(" + (track - w) * scroller.scrollLeft / (sw - cw) + "px)";
+  }
+  function dragTo(clientX, grab) {
+    var r = hbar.getBoundingClientRect(), w = thumb.offsetWidth;
+    var ratio = (clientX - r.left - grab) / (r.width - w);
+    scroller.scrollLeft = Math.max(0, Math.min(1, ratio)) * (scroller.scrollWidth - scroller.clientWidth);
+  }
+  hbar.addEventListener("pointerdown", function (e) {
+    var tr = thumb.getBoundingClientRect();
+    var grab = e.target === thumb ? e.clientX - tr.left : tr.width / 2;
+    function move(ev) { dragTo(ev.clientX, grab); }
+    function up() {
+      hbar.classList.remove("drag");
+      hbar.removeEventListener("pointermove", move);
+      hbar.removeEventListener("pointerup", up);
+      hbar.removeEventListener("pointercancel", up);
+    }
+    try { hbar.setPointerCapture(e.pointerId); } catch (err) {}
+    hbar.classList.add("drag");
+    dragTo(e.clientX, grab);
+    hbar.addEventListener("pointermove", move);
+    hbar.addEventListener("pointerup", up);
+    hbar.addEventListener("pointercancel", up);
+    e.preventDefault();
+  });
+  scroller.addEventListener("scroll", syncBar);
+  window.addEventListener("resize", syncBar);
+
+  function select(name) {
+    if (!REPOS[name]) name = "integration";
+    current = name; openSha = null;
+    renderTabs(); renderSummary(); renderGuide(); renderHead(); renderBody();
+    var sc = document.getElementById("scroller");
+    sc.scrollTop = 0; sc.scrollLeft = 0;
+  }
+
+  window.addEventListener("hashchange", function () { select(location.hash.slice(1)); });
+  document.getElementById("updated").textContent = "마지막 수집 " + fmt(new Date(COLLECTED));
+  select(location.hash.slice(1) || "integration");
+})();
+</script>
+</body>
+</html>
