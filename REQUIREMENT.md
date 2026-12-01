@@ -24,6 +24,12 @@ Nightwatch는 외부에서 만들어진 테스트 결과를 수집하는 데에�
 
 - **FR-7**: `integration-ftl`의 commit sha마다, 별도의 testbed에 이미 투입되어 있는 regression의 결과를 수집하여 제품 구성별로 대시보드에 표시한다. `integration-ftl`의 제품 구성 목록은 FR-2의 `integration` 제품 구성 목록과 일부 다를 수 있다. 이 testbed는 FR-4의 외부 testbed와는 다른 것이며, Nightwatch는 여기에 테스트를 투입하지 않고 결과만 수집한다.
 
+### 대시보드
+
+- **FR-8**: 대시보드는 로고 또는 심볼을 표시하고, 그 옆에 `Nightwatch`라는 문구를 표시한다.
+- **FR-9**: 대시보드는 `integration`의 결과와 `integration-ftl`의 결과를 서로 구분하여 따로 보여준다.
+- **FR-10**: 대시보드는 저장소마다 최근 20개의 commit에 대한 결과를 화면 상단부터 최신 순으로 보여준다. 스크롤을 내리면 그보다 오래된 commit의 결과도 볼 수 있어야 한다.
+
 ## 설계에서 결정할 사항
 
 - FR-6의 기존 자동화 도구를 어떤 방법으로 트리거할지는 설계에서 결정한다.
