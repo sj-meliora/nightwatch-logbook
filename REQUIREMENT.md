@@ -11,7 +11,7 @@ Nightwatch는 외부에서 만들어진 테스트 결과를 수집하는 데에�
 ### 공통
 
 - **FR-1**: `integration`과 `integration-ftl` 두 저장소에 대해 commit sha별로 정보를 표시한다. 표시하는 정보와 수행하는 workflow는 저장소마다 다르다.
-- **FR-12**: build와 테스트의 투입, 결과의 수집은 매일 밤 12시에 시작한다. 그 하루 동안 두 저장소에 새로 올라온 모든 commit을 대상으로 하며, commit마다 각각 수행한다.
+- **FR-12**: build와 테스트의 투입, 결과의 수집은 매일 밤 12시에 시작하며, 그 하루 동안 두 저장소에 새로 올라온 commit을 대상으로 한다. `integration-ftl`의 regression 결과(FR-7)는 commit마다 달라지는 추이를 보는 것이 중요하므로, 새로 올라온 모든 commit에 대해 빠짐없이 수집한다. `integration`의 build와 테스트(FR-3 ~ FR-5), `integration-ftl`의 Sync(FR-11)는 가장 최신 commit에서 문제가 없으면 그보다 이전의 commit에 대해서는 수행하지 않아도 된다.
 
 ### integration
 
