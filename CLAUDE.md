@@ -8,7 +8,7 @@ daily regression의 테스트를 직접 투입하고, 그 결과를 기록하여
 
 - `REQUIREMENT.md`: 요구사항과 제약. 이 프로젝트가 무엇을 해야 하는지는 이 문서를 기준으로 판단한다.
 - `DESIGN.md`: 설계 결정(DP). 결정된 내용과 미결 사항을 DP 단위로 기록한다.
-- `index.html`: 대시보드 화면. 빌드 단계가 없는 단일 파일이며 외부 자원을 쓰지 않는다. 같은 위치의 `config.json`과 `data/` 폴더의 결과 데이터를 읽어서 표를 그리고, `data/`가 없으면 `example/`의 예시 데이터를 읽는다.
+- `index.html`: 대시보드 화면. 빌드 단계가 없는 단일 파일이며 외부 자원을 쓰지 않는다. 같은 위치의 `config.json`과 `data/` 폴더의 결과 데이터를 읽어서 표를 그리고, `data/`가 없으면 `example/`의 예시 데이터를 읽는다. 저장소 탭 두 개와, 두 저장소 사이의 submodule Sync를 그래프로 보여주는 `SYNC` 탭이 있다.
 - `config.json`: 제품 구성 목록(DP-6). 지금은 예시로 지은 이름이 적혀 있으며, 사내로 반입한 뒤에 실제 이름으로 바꾼다.
 - `example/`: 예시 데이터. 결과 데이터와 같은 형식(DP-4)의 날짜별 파일과 목록 파일이다. 직접 고치지 않고 `scripts/generate_example.py`로 다시 만든다.
 - `scripts/generate_example.py`: 예시 데이터를 만드는 스크립트. `python3 scripts/generate_example.py`로 실행하며, 몇 번을 실행해도 같은 파일이 만들어진다.

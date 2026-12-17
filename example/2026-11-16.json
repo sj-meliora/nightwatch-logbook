@@ -445,5 +445,73 @@
   ],
   "run_date": "2026-11-16",
   "schema_version": 1,
-  "started_at": "2026-11-16T00:00:00+09:00"
+  "started_at": "2026-11-16T00:00:00+09:00",
+  "submodule_sync": {
+    "directions": [
+      {
+        "failures": [
+          {
+            "config": "cfg-h",
+            "kind": "testbed"
+          }
+        ],
+        "from": "integration-ftl",
+        "status": "fail",
+        "submodules": [
+          {
+            "commits": 1,
+            "name": "FTL"
+          }
+        ],
+        "to": "integration"
+      },
+      {
+        "from": "integration",
+        "status": "pass",
+        "submodules": [
+          {
+            "applied": {
+              "at": "2026-11-16T13:01:00+09:00",
+              "sha": "abe0f8436b128a2cde1ce1fcf27b524b0edd9dcf"
+            },
+            "commits": 1,
+            "name": "HAL"
+          },
+          {
+            "applied": {
+              "at": "2026-11-16T13:21:00+09:00",
+              "sha": "58c3b84c78825c4d00849bfe7675365e630c2232"
+            },
+            "commits": 1,
+            "name": "Shared"
+          }
+        ],
+        "to": "integration-ftl"
+      }
+    ],
+    "heads": {
+      "integration": {
+        "committed_at": "2026-11-15T17:05:00+09:00",
+        "sha": "caae54a2e28a4715c804ee45d0d6e3b35e1b9849"
+      },
+      "integration-ftl": {
+        "committed_at": "2026-11-15T20:51:00+09:00",
+        "sha": "72335731f5e7be201a615f5d5271d325c336ab7c"
+      }
+    },
+    "submodules": {
+      "FTL": {
+        "integration": "7965c0fe4d317c68022dd18d3c7ba9e38be9794d",
+        "integration-ftl": "a71dba495552da89dab4fcb8093f36eb8eca7365"
+      },
+      "HAL": {
+        "integration": "a3f2c149ea1d4d1136c3495298fd86213ec0035a",
+        "integration-ftl": "2deeace8436e469e0e2c0bd83cc15e67cf158a77"
+      },
+      "Shared": {
+        "integration": "869ece50cb255cd2fbc0e5f7ae13a67e3a8da4c5",
+        "integration-ftl": "94eacdd12d2b431cf1e16bbf8e31ca163a78da3f"
+      }
+    }
+  }
 }

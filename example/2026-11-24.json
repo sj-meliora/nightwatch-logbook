@@ -433,5 +433,48 @@
   ],
   "run_date": "2026-11-24",
   "schema_version": 1,
-  "started_at": "2026-11-24T00:00:00+09:00"
+  "started_at": "2026-11-24T00:00:00+09:00",
+  "submodule_sync": {
+    "directions": [
+      {
+        "from": "integration-ftl",
+        "status": "pass",
+        "submodules": [
+          {
+            "applied": {
+              "at": "2026-11-24T11:44:00+09:00",
+              "sha": "463d670750cbdd48ff053342dae7d4eea73cd454"
+            },
+            "commits": 1,
+            "name": "FTL"
+          }
+        ],
+        "to": "integration"
+      }
+    ],
+    "heads": {
+      "integration": {
+        "committed_at": "2026-11-23T18:37:00+09:00",
+        "sha": "2c8892a35050ff7df601f26b9b3e803e21fc0b3c"
+      },
+      "integration-ftl": {
+        "committed_at": "2026-11-23T20:58:00+09:00",
+        "sha": "b587a5e8aabcc2f7c50b187c270fe1a92052f314"
+      }
+    },
+    "submodules": {
+      "FTL": {
+        "integration": "5ac31b486deb0cdb44bbd73346c79355b753148b",
+        "integration-ftl": "472529bd75f9e1e4ccab2da59a7bbd4e61f3ebb3"
+      },
+      "HAL": {
+        "integration": "83ba0bc621225b633cf58848f14a2ece3b829ab2",
+        "integration-ftl": "83ba0bc621225b633cf58848f14a2ece3b829ab2"
+      },
+      "Shared": {
+        "integration": "3f96a61846529a977c776fd1012b0d7a041a530c",
+        "integration-ftl": "3f96a61846529a977c776fd1012b0d7a041a530c"
+      }
+    }
+  }
 }

@@ -599,5 +599,71 @@
   ],
   "run_date": "2026-11-14",
   "schema_version": 1,
-  "started_at": "2026-11-14T00:00:00+09:00"
+  "started_at": "2026-11-14T00:00:00+09:00",
+  "submodule_sync": {
+    "directions": [
+      {
+        "from": "integration-ftl",
+        "status": "pass",
+        "submodules": [
+          {
+            "applied": {
+              "at": "2026-11-14T16:52:00+09:00",
+              "sha": "fc3e53a91056409e8bae9cd0824c116aacf3133e"
+            },
+            "commits": 1,
+            "name": "FTL"
+          }
+        ],
+        "to": "integration"
+      },
+      {
+        "from": "integration",
+        "status": "pass",
+        "submodules": [
+          {
+            "applied": {
+              "at": "2026-11-14T13:29:00+09:00",
+              "sha": "2edfdf627437c89360db82fc215d6d0d311dd597"
+            },
+            "commits": 2,
+            "name": "HAL"
+          },
+          {
+            "applied": {
+              "at": "2026-11-14T17:03:00+09:00",
+              "sha": "eae38a6be418f747462b3e72cca917a5c34d13f3"
+            },
+            "commits": 1,
+            "name": "Shared"
+          }
+        ],
+        "to": "integration-ftl"
+      }
+    ],
+    "heads": {
+      "integration": {
+        "committed_at": "2026-11-13T20:03:00+09:00",
+        "sha": "6dc1fa443206dcaea823102f05d92f4cebd96531"
+      },
+      "integration-ftl": {
+        "committed_at": "2026-11-13T19:38:00+09:00",
+        "sha": "f5c376645ea771e3ea0be8e2b6d92c0ef5d6e0b2"
+      }
+    },
+    "submodules": {
+      "FTL": {
+        "integration": "3c95ad20819ed6b6e7158a8021f64544e06c85af",
+        "integration-ftl": "7965c0fe4d317c68022dd18d3c7ba9e38be9794d"
+      },
+      "HAL": {
+        "integration": "29dc21916ab0cc81c51ae8cf17afd3b9fdbb95bc",
+        "integration-ftl": "b3f77a6694037d0498456686b66dbdf95a2f40b1"
+      },
+      "Shared": {
+        "integration": "94eacdd12d2b431cf1e16bbf8e31ca163a78da3f",
+        "integration-ftl": "6129ddf3c190d2b5eb9f5765fdbf03b0f14e957b"
+      }
+    }
+  }
 }
