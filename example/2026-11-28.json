@@ -427,5 +427,32 @@
   ],
   "run_date": "2026-11-28",
   "schema_version": 1,
-  "started_at": "2026-11-28T00:00:00+09:00"
+  "started_at": "2026-11-28T00:00:00+09:00",
+  "submodule_sync": {
+    "directions": [],
+    "heads": {
+      "integration": {
+        "committed_at": "2026-11-27T14:54:00+09:00",
+        "sha": "8e93a0db9174416a35d970151188e627d4287ffa"
+      },
+      "integration-ftl": {
+        "committed_at": "2026-11-27T17:06:00+09:00",
+        "sha": "34c5f82a4e977146a1615eaa2ea9a8b99f75b703"
+      }
+    },
+    "submodules": {
+      "FTL": {
+        "integration": "12532f7a8de5676f89fd507029012b1b529f2d88",
+        "integration-ftl": "12532f7a8de5676f89fd507029012b1b529f2d88"
+      },
+      "HAL": {
+        "integration": "adbc07775692e3915ce5a7f465361a9ceb47559d",
+        "integration-ftl": "adbc07775692e3915ce5a7f465361a9ceb47559d"
+      },
+      "Shared": {
+        "integration": "03b7703996a18fe664edca5e886c09d29a8e9a81",
+        "integration-ftl": "03b7703996a18fe664edca5e886c09d29a8e9a81"
+      }
+    }
+  }
 }

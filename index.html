@@ -28,6 +28,8 @@ img { max-width: 100%; }
   --fail-bg: #fbe9e7;
   --idle: #6b7686;
   --faint: #b4bcc8;
+  --rail: #c3cad5;
+  --flow: #8e9bae;
   --sans: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
   --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
   --fs-label: 0.8125rem;
@@ -204,6 +206,101 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
 .sync-detail ul { padding-left: 20px; display: flex; flex-direction: column; gap: 2px; }
 .sync-detail li b { font-family: var(--mono); }
 
+/* SYNC 탭: 두 저장소를 세로 레일 두 줄로 놓고, 측정일마다 submodule의 변경점이 넘어가는 방향을 화살표로 그린다(DP-1).
+   판정은 초록색과 빨간색, 반영은 파란색과 회색으로 색의 계열을 나누어 서로 섞이지 않게 한다. */
+.howto { color: var(--muted); font-size: var(--fs-sm); max-width: 78ch; }
+.stat .flowname { font-family: var(--mono); font-size: var(--fs-sm); letter-spacing: 0; color: var(--ink); }
+.pair { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 32px; }
+
+/* 판정 표지: 변경점을 받는 저장소의 SOP가 내린 결과 */
+.gate { height: 26px; padding: 0 10px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; flex: none; box-sizing: border-box; }
+.gate.pass { background: var(--ok-bg); color: var(--ok); }
+.gate.fail { background: var(--fail); color: #fff; }
+
+/* 반영 표지: 변경점을 받는 저장소에 실제로 반영했는지 */
+.node { width: 14px; height: 14px; border-radius: 50%; flex: none; box-sizing: border-box; position: relative; z-index: 1; display: inline-block; }
+.node.origin { width: 10px; height: 10px; background: var(--muted); box-shadow: 0 0 0 2px var(--surface); }
+.node.applied { background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+.node.partial { background: linear-gradient(90deg, var(--accent) 50%, var(--surface) 50%); border: 2.5px solid var(--accent); }
+.node.wait { background: var(--surface); border: 2.5px solid var(--accent); }
+.node.unapplied { background: var(--surface); border: 2px solid var(--faint); }
+.apply { display: inline-flex; align-items: center; gap: 7px; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
+.apply.applied, .apply.partial, .apply.wait { color: var(--accent); }
+.apply.wait, .apply.partial { font-weight: 600; }
+.apply.unapplied { color: var(--idle); font-weight: 500; }
+.chips { display: inline-flex; gap: 6px; flex: none; }
+.chip { font-family: var(--mono); font-size: var(--fs-sm); font-weight: 600; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1px 8px; white-space: nowrap; display: inline-flex; align-items: baseline; gap: 6px; }
+.chip b { font-weight: 500; color: var(--muted); }
+.chip.landed { border-color: var(--accent); color: var(--accent); }
+
+.graph { min-width: 1040px; }
+.g-head, .day-row { display: grid; grid-template-columns: 140px 178px minmax(540px, 1fr) 178px; }
+.g-head { background: var(--sunk); border-bottom: 1px solid var(--line); font-weight: 600; white-space: nowrap; }
+.g-head > div { padding: 10px 14px 8px; }
+.g-head .h-date { padding-left: 38px; }
+.g-head .h-repo { font-family: var(--mono); }
+.g-head .h-repo.l { text-align: right; }
+.g-head .h-mid { text-align: center; font-size: var(--fs-label); letter-spacing: 0.06em; color: var(--accent); align-self: center; }
+.day { border-bottom: 1px solid var(--line); }
+.day:last-child { border-bottom: 0; }
+.day-row { cursor: pointer; }
+.day-row:hover { background: var(--bg); }
+.day.open .day-row { background: var(--accent-soft); }
+.day.open .caret { transform: rotate(90deg); }
+.c-date { display: flex; align-items: center; padding: 0 10px 0 16px; white-space: nowrap; }
+.day-main { display: inline-flex; align-items: center; gap: 12px; }
+.date-main { font-family: var(--mono); font-weight: 600; }
+.date-sub { color: var(--muted); font-size: var(--fs-sm); }
+.c-head { display: flex; flex-direction: column; justify-content: center; padding: 0 16px; white-space: nowrap; }
+.c-head.l { align-items: flex-end; }
+.c-head .when { color: var(--muted); font-size: var(--fs-label); }
+.g-empty { padding: 18px 22px; }
+
+/* 두 레일 사이: 레일은 이 칸의 왼쪽 끝과 오른쪽 끝에 그리고, 행 사이의 구분선을 덮어서 이어지게 한다 */
+.bridge { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 14px 0; min-height: 68px; }
+.bridge::before, .bridge::after { content: ""; position: absolute; top: -1px; bottom: -1px; width: 2px; background: var(--rail); }
+.bridge::before { left: -1px; }
+.bridge::after { right: -1px; }
+.lane { display: flex; align-items: center; height: 30px; }
+.ln { height: 0; width: 14px; flex: none; border-top: 2px solid var(--flow); }
+.ln.grow { flex: 1; min-width: 24px; }
+.ln.applied { border-top-color: var(--accent); }
+.ln.partial, .ln.wait { border-top: 2px dashed var(--accent); }
+.ln.unapplied { border-top: 2px dotted var(--faint); }
+.tip { width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; flex: none; color: var(--accent); }
+.tip.unapplied { color: var(--faint); }
+.to-left .tip { border-right: 8px solid currentColor; margin-left: 1px; }
+.to-right .tip { border-left: 8px solid currentColor; margin-right: 1px; }
+.to-left .node.land { margin-left: -7px; }
+.to-left .node.origin { margin-right: -5px; }
+.to-right .node.origin { margin-left: -5px; }
+.to-right .node.land { margin-right: -7px; }
+.lane .gate { width: 104px; padding: 0; }
+.lane .apply { width: 72px; justify-content: center; font-size: var(--fs-label); }
+.lane .chips { margin: 0 2px; }
+.lane.empty { padding: 0 22px; gap: 10px; }
+.lane.empty .ln { flex: 1; border-top: 2px dotted var(--line); }
+.lane.empty span { color: var(--idle); font-size: var(--fs-label); white-space: nowrap; }
+.lane.same span { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); background: var(--sunk); border-radius: 999px; padding: 2px 12px; }
+.lane.same .ln { border-top: 2px solid var(--rail); }
+
+/* SYNC 탭의 펼친 상세: submodule별 형상 비교와 문제의 원인 */
+.g-detail { background: var(--accent-soft); padding: 6px 16px 18px 38px; display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+.g-detail .card { gap: 6px; }
+.pins { width: auto; border-collapse: collapse; font-size: var(--fs-sm); white-space: nowrap; }
+.pins thead th { position: static; background: none; border-bottom: 0; padding: 2px 12px 7px; text-align: left; color: var(--muted); font-size: var(--fs-label); }
+.pins thead th.mid { text-align: center; }
+.pins tbody th, .pins tbody td { padding: 7px 12px; border-top: 1px solid var(--line); border-bottom: 0; text-align: left; vertical-align: middle; }
+.pins tbody th { font-family: var(--mono); font-weight: 600; }
+.pins .mono, .pins .pin { font-family: var(--mono); }
+.pins .pin.ahead { font-weight: 700; }
+.pins .pin.behind { color: var(--muted); }
+.pins tbody td.gap { text-align: center; color: var(--muted); font-weight: 600; }
+.pins .gap b { color: var(--ink); }
+.pins .who { display: block; color: var(--muted); font-size: var(--fs-label); margin-top: 2px; }
+.pins tbody td.grp { border-left: 1px solid var(--line); }
+.pins tbody td.same { color: var(--idle); }
+
 .foot { color: var(--muted); font-size: var(--fs-sm); }
 @media (prefers-reduced-motion: reduce) { .caret { transition: none; } }
 </style>
@@ -225,16 +322,28 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
     </div>
   </header>
 
-  <div class="tabs" role="tablist" aria-label="저장소" id="tabs"></div>
+  <div class="tabs" role="tablist" aria-label="보기" id="tabs"></div>
 
   <section class="summary box" id="summary" aria-live="polite"></section>
 
   <section class="list">
     <div class="listhead">
-      <h2>최근 commit</h2>
+      <h2 id="listtitle">최근 commit</h2>
       <div class="guide" id="guide" aria-label="표 읽는 법"></div>
     </div>
-    <div class="scroller box" id="scroller" tabindex="0"><table id="table"><thead></thead><tbody></tbody></table></div>
+    <p class="howto" id="howto" hidden>화살표는 submodule의 변경점이 넘어가는 방향입니다. 판정은 변경점을 받는 저장소의 SOP가 내리고, 레일에 찍힌 점은 그 변경점을 실제로 반영했는지를 나타냅니다. 행을 누르면 submodule별 형상 비교가 펼쳐집니다.</p>
+    <div class="scroller box" id="scroller" tabindex="0">
+      <table id="table"><thead></thead><tbody></tbody></table>
+      <div class="graph" id="graph" hidden>
+        <div class="g-head">
+          <div class="h-date">측정일</div>
+          <div class="h-repo l">integration</div>
+          <div class="h-mid">변경점이 넘어가는 방향</div>
+          <div class="h-repo">integration-ftl</div>
+        </div>
+        <div id="days"></div>
+      </div>
+    </div>
     <div class="hband" id="hband" hidden>
       <span class="label">좌우 이동</span>
       <div class="hbar" id="hbar" aria-hidden="true"><div></div></div>
@@ -250,6 +359,9 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
   /* 화면을 열 때와 표의 끝에 이르렀을 때 한 번에 읽어 두는 commit의 수 (DP-5) */
   var CHUNK = 100;
   var REPOS = ["integration", "integration-ftl"];
+  /* 저장소 탭 뒤에 두는 SYNC 탭: 두 저장소 사이의 submodule Sync(FR-13)를 측정일별로 보여준다 */
+  var SYNC = "sync";
+  var TABS = REPOS.concat([SYNC]);
 
   /* ---------- DOM 도우미 ---------- */
   function el(tag, cls, text) {
@@ -271,7 +383,7 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
   var CLS = { pass: "ok", fail: "fail", not_run: "skip" };
   var GLYPH = { pass: "✓", fail: "✕", not_run: "–" };
   var WORD = { pass: "성공", fail: "실패", not_run: "미수행", omitted: "생략" };
-  var SYNC_KIND = { build: "arm build 실패", testbed: "testbed 테스트 실패", iomonkey: "iomonkey 실패" };
+  var SYNC_KIND = { build: "arm build 실패", testbed: "testbed 테스트 실패", iomonkey: "iomonkey 실패", regression: "regression 실패" };
 
   /* ---------- 데이터 읽기 ---------- */
   var state = {
@@ -281,6 +393,7 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
     days: [],           /* 목록 파일의 날짜들 (최신 순) */
     loaded: 0,          /* days 가운데 앞에서부터 읽어 둔 날짜의 수 */
     commits: { "integration": [], "integration-ftl": [] },
+    sync: [],           /* 측정일별 submodule Sync (최신 순) */
     collectedAt: null,
     loading: false
   };
@@ -290,10 +403,10 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
       return r.json();
     });
   }
-  /* from번째 날짜부터 읽어서, 저장소 repo의 commit이 n개 이상 모이는 날짜의 끝 위치를 구한다 */
+  /* from번째 날짜부터 읽어서, 저장소 repo의 commit이 n개 이상 모이는 날짜의 끝 위치를 구한다. SYNC 탭은 날짜마다 하나로 센다 */
   function daysNeeded(from, repo, n) {
     var sum = 0, i = from;
-    while (i < state.days.length && sum < n) { sum += state.days[i][repo] || 0; i++; }
+    while (i < state.days.length && sum < n) { sum += repo === SYNC ? 1 : (state.days[i][repo] || 0); i++; }
     return i;
   }
   function loadDays(end) {
@@ -306,6 +419,10 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
         REPOS.forEach(function (repo) {
           (f[repo] || []).forEach(function (c) { state.commits[repo].push(c); });
         });
+        if (f.submodule_sync) {
+          f.submodule_sync.run_date = f.run_date;
+          state.sync.push(f.submodule_sync);
+        }
       });
       state.loaded = end;
       state.loading = false;
@@ -403,8 +520,8 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
 
   function renderTabs() {
     clear(tabsEl);
-    REPOS.forEach(function (name) {
-      var b = el("button", "tab", name);
+    TABS.forEach(function (name) {
+      var b = el("button", "tab", name === SYNC ? "SYNC" : name);
       b.type = "button"; b.id = "tab-" + name;
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", String(name === current));
@@ -651,6 +768,248 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
     syncBar();
   }
 
+  /* ---------- SYNC 탭 ---------- */
+  var REPO_I = "integration", REPO_F = "integration-ftl";
+  var WEEK = ["일", "월", "화", "수", "목", "금", "토"];
+  var VERDICT = { pass: "문제 없음", fail: "문제 있음" };
+  var APPLY = { applied: "반영됨", partial: "일부 반영", wait: "반영 대기", unapplied: "미반영" };
+  var openDate = null;
+
+  function dayLabel(runDate) { return String(runDate).slice(5, 10); }
+  function weekday(runDate) {
+    var p = String(runDate).split("-"), d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return isNaN(d) ? "" : "(" + WEEK[d.getDay()] + ")";
+  }
+  function otherRepo(repo) { return repo === REPO_I ? REPO_F : REPO_I; }
+  function dirOf(day, from) {
+    var list = day.directions || [];
+    for (var i = 0; i < list.length; i++) if (list[i].from === from) return list[i];
+    return null;
+  }
+  /* 방향 하나의 반영 상태: 모두 반영, 일부만 반영, 문제가 없으나 아직 반영하지 않음, 문제가 있어 반영하지 않음 */
+  function applyState(dir) {
+    var subs = dir.submodules || [], k = subs.filter(function (s) { return s.applied; }).length;
+    if (subs.length && k === subs.length) return "applied";
+    if (k > 0) return "partial";
+    return dir.status === "pass" ? "wait" : "unapplied";
+  }
+  function subApplyState(dir, s) { return s.applied ? "applied" : (dir.status === "pass" ? "wait" : "unapplied"); }
+
+  function gateEl(status) {
+    var g = el("span", "gate " + (status === "pass" ? "pass" : "fail"));
+    g.appendChild(el("span", null, GLYPH[status] || ""));
+    g.appendChild(document.createTextNode(VERDICT[status] || String(status)));
+    return g;
+  }
+  function applyEl(st, withNode) {
+    var a = el("span", "apply " + st);
+    if (withNode) a.appendChild(el("span", "node " + st));
+    a.appendChild(document.createTextNode(APPLY[st]));
+    return a;
+  }
+  function chipsEl(dir, markLanded) {
+    var box = el("span", "chips");
+    (dir.submodules || []).forEach(function (s) {
+      var c = el("span", "chip" + (markLanded && s.applied ? " landed" : ""), s.name);
+      c.appendChild(el("b", null, "+" + s.commits));
+      c.title = s.name + ": commit " + s.commits + "개 차이" + (s.applied ? " · 반영됨" : "");
+      box.appendChild(c);
+    });
+    return box;
+  }
+
+  function renderSyncSummary() {
+    var day = state.sync[0], box = document.getElementById("summary");
+    clear(box);
+    if (!day) { box.appendChild(el("p", "t-idle", "표시할 측정일이 없습니다.")); return; }
+    var head = el("div", "summary-head");
+    head.appendChild(el("span", "label", "최신 측정"));
+    head.appendChild(el("span", "summary-sha", dayLabel(day.run_date) + " " + weekday(day.run_date)));
+    head.appendChild(el("span", "summary-when", "전날의 마지막 commit 기준"));
+    box.appendChild(head);
+    var stats = el("div", "stats"), pins = day.submodules || {}, names = Object.keys(pins);
+    var same = names.filter(function (n) { return pins[n][REPO_I] === pins[n][REPO_F]; }).length;
+    stats.appendChild(stat("형상이 같은 SUBMODULE", { ok: same, total: names.length }));
+    [REPO_F, REPO_I].forEach(function (from) {
+      var dir = dirOf(day, from), s = el("div", "stat"), pair = el("div", "pair");
+      s.appendChild(el("span", "label flowname", from + " → " + otherRepo(from)));
+      if (!dir) {
+        pair.appendChild(el("span", "apply unapplied", "넘어갈 변경점 없음"));
+      } else {
+        pair.appendChild(gateEl(dir.status));
+        pair.appendChild(applyEl(applyState(dir), true));
+        pair.appendChild(chipsEl(dir, false));
+      }
+      s.appendChild(pair);
+      stats.appendChild(s);
+    });
+    box.appendChild(stats);
+  }
+
+  function renderSyncGuide() {
+    var box = document.getElementById("guide");
+    clear(box);
+    box.appendChild(guideGroup("판정", [
+      { node: el("span", "label", "판정") },
+      { node: gateEl("pass") },
+      { node: gateEl("fail") }
+    ]));
+    box.appendChild(guideGroup("반영", [
+      { node: el("span", "label", "반영") },
+      { node: applyEl("applied", true) },
+      { node: applyEl("wait", true), note: "문제가 없으나 아직 반영하지 않음" },
+      { node: applyEl("unapplied", true), note: "문제가 있어 반영하지 않음" }
+    ]));
+  }
+
+  function laneEl(dir) {
+    var left = dir.to === REPO_I, st = applyState(dir);
+    var lane = el("div", "lane " + (left ? "to-left" : "to-right"));
+    /* 변경점이 넘어가는 순서대로 놓는다: 출발점 → submodule → 판정 → 반영 → 도착점 */
+    var parts = [
+      el("span", "node origin"),
+      el("span", "ln"),
+      chipsEl(dir, st === "partial"),
+      el("span", "ln grow"),
+      gateEl(dir.status),
+      el("span", "ln " + st),
+      applyEl(st, false),
+      el("span", "ln " + st),
+      el("span", "tip " + st),
+      el("span", "node land " + st)
+    ];
+    if (left) parts.reverse();
+    parts.forEach(function (p) { lane.appendChild(p); });
+    lane.title = dir.from + " → " + dir.to + " · 판정: " + (VERDICT[dir.status] || dir.status) + " · 반영: " + APPLY[st];
+    lane.setAttribute("role", "img");
+    lane.setAttribute("aria-label", lane.title);
+    return lane;
+  }
+  function emptyLane(text, cls) {
+    var lane = el("div", "lane empty" + (cls ? " " + cls : ""));
+    lane.appendChild(el("span", "ln"));
+    lane.appendChild(el("span", null, text));
+    lane.appendChild(el("span", "ln"));
+    return lane;
+  }
+  function headEl(day, repo, side) {
+    var h = (day.heads || {})[repo] || {}, c = el("div", "c-head" + (side === "l" ? " l" : ""));
+    c.appendChild(el("span", "sha", short(h.sha)));
+    c.appendChild(el("span", "when", fmt(h.committed_at)));
+    c.title = repo + "에서 기준으로 삼은 commit";
+    return c;
+  }
+
+  function syncDetail(day) {
+    var wrap = el("div", "g-detail"), card = el("div", "card");
+    var pins = day.submodules || {}, listed = {};
+    card.appendChild(el("span", "label", "형상 비교"));
+    var t = el("table", "pins"), th = el("thead"), hr = el("tr"), tb = el("tbody");
+    ["submodule", REPO_I, "차이", REPO_F, "판정", "반영"].forEach(function (h, i) {
+      var c = el("th", i === 1 || i === 3 ? "mono" : (i === 2 ? "mid" : null), h);
+      c.scope = "col";
+      hr.appendChild(c);
+    });
+    th.appendChild(hr); t.appendChild(th);
+    (day.directions || []).forEach(function (dir) {
+      var left = dir.to === REPO_I, subs = dir.submodules || [];
+      subs.forEach(function (s, i) {
+        var pin = pins[s.name] || {}, tr = el("tr"), name = el("th", null, s.name);
+        listed[s.name] = true;
+        name.scope = "row";
+        tr.appendChild(name);
+        tr.appendChild(el("td", "pin " + (left ? "behind" : "ahead"), short(pin[REPO_I])));
+        var gap = el("td", "gap");
+        if (left) gap.appendChild(document.createTextNode("← "));
+        gap.appendChild(el("b", null, String(s.commits)));
+        gap.appendChild(document.createTextNode(" commit" + (left ? "" : " →")));
+        tr.appendChild(gap);
+        tr.appendChild(el("td", "pin " + (left ? "ahead" : "behind"), short(pin[REPO_F])));
+        if (i === 0) {
+          /* 판정은 방향마다 하나이므로, 같은 방향의 submodule들에 걸쳐 한 칸으로 합친다 */
+          var vd = el("td", "grp");
+          vd.rowSpan = subs.length;
+          vd.appendChild(gateEl(dir.status));
+          vd.appendChild(el("span", "who", dir.to + "의 SOP"));
+          tr.appendChild(vd);
+        }
+        var ap = el("td", "grp");
+        ap.appendChild(applyEl(subApplyState(dir, s), true));
+        if (s.applied) ap.appendChild(el("span", "who mono", short(s.applied.sha) + " · " + fmt(s.applied.at)));
+        tr.appendChild(ap);
+        tb.appendChild(tr);
+      });
+    });
+    Object.keys(pins).forEach(function (n) {
+      if (listed[n]) return;
+      var tr = el("tr"), name = el("th", null, n);
+      name.scope = "row";
+      tr.appendChild(name);
+      tr.appendChild(el("td", "pin", short(pins[n][REPO_I])));
+      tr.appendChild(el("td", "gap", "="));
+      tr.appendChild(el("td", "pin", short(pins[n][REPO_F])));
+      var same = el("td", "grp same", "형상이 같습니다");
+      same.colSpan = 2;
+      tr.appendChild(same);
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb); card.appendChild(t); wrap.appendChild(card);
+
+    (day.directions || []).forEach(function (dir) {
+      if (dir.status !== "fail") return;
+      var c = el("div", "card"), ul = el("ul", "reason-list");
+      c.appendChild(el("span", "label", "판정 · " + dir.to + "의 SOP"));
+      c.appendChild(el("h4", null, dir.from + " → " + dir.to));
+      c.appendChild(el("span", "fail-count", VERDICT.fail));
+      (dir.failures || []).forEach(function (f) {
+        var li = el("li");
+        if (f.config) { li.appendChild(el("b", null, f.config)); li.appendChild(document.createTextNode(" · ")); }
+        li.appendChild(document.createTextNode(SYNC_KIND[f.kind] || String(f.kind)));
+        ul.appendChild(li);
+      });
+      c.appendChild(ul);
+      wrap.appendChild(c);
+    });
+    return wrap;
+  }
+
+  function renderSyncDays() {
+    var box = document.getElementById("days");
+    clear(box);
+    if (!state.sync.length) box.appendChild(el("p", "g-empty t-idle", "표시할 측정일이 없습니다."));
+    state.sync.forEach(function (day) {
+      var open = day.run_date === openDate;
+      var wrap = el("div", "day" + (open ? " open" : "")), row = el("div", "day-row");
+      var dc = el("div", "c-date"), btn = el("button", "day-main");
+      btn.type = "button";
+      btn.setAttribute("aria-expanded", String(open));
+      btn.appendChild(el("span", "caret", "▶"));
+      btn.appendChild(el("span", "date-main", dayLabel(day.run_date)));
+      btn.appendChild(el("span", "date-sub", weekday(day.run_date)));
+      dc.appendChild(btn);
+      row.appendChild(dc);
+      row.appendChild(headEl(day, REPO_I, "l"));
+      var bridge = el("div", "bridge"), toI = dirOf(day, REPO_F), toF = dirOf(day, REPO_I);
+      if (!toI && !toF) {
+        bridge.appendChild(emptyLane("= 두 저장소의 형상이 같습니다", "same"));
+      } else {
+        /* 방향마다 자리를 고정한다: 위쪽 줄은 integration으로, 아래쪽 줄은 integration-ftl로 넘어가는 변경점 */
+        bridge.appendChild(toI ? laneEl(toI) : emptyLane(REPO_I + "으로 넘어갈 변경점 없음"));
+        bridge.appendChild(toF ? laneEl(toF) : emptyLane(REPO_F + "로 넘어갈 변경점 없음"));
+      }
+      row.appendChild(bridge);
+      row.appendChild(headEl(day, REPO_F, "r"));
+      row.addEventListener("click", function () { openDate = open ? null : day.run_date; renderSyncDays(); });
+      wrap.appendChild(row);
+      if (open) wrap.appendChild(syncDetail(day));
+      box.appendChild(wrap);
+    });
+    var more = state.loaded < state.days.length;
+    document.getElementById("count").textContent = "측정일 " + state.sync.length + "개를 최신 순으로 표시합니다." + (more ? " 끝까지 내려가면 그 이전의 측정일을 이어서 읽습니다." : "");
+    syncBar();
+  }
+  function renderList() { if (current === SYNC) renderSyncDays(); else renderBody(); }
+
   /* ---------- 화면 하단의 좌우 슬라이드바 ---------- */
   var scroller = document.getElementById("scroller"), hband = document.getElementById("hband");
   var hbar = document.getElementById("hbar"), thumb = hbar.firstElementChild;
@@ -694,7 +1053,7 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
     if (state.loading || state.loaded >= state.days.length) return;
     if (endMark.getBoundingClientRect().top > window.innerHeight + 200) return;
     loadDays(daysNeeded(state.loaded, current, CHUNK)).then(function () {
-      renderBody();
+      renderList();
       loadMoreIfNeeded();
     }, showError);
   }
@@ -708,9 +1067,16 @@ tr.detail td { background: var(--accent-soft); border-bottom: 1px solid var(--li
   }
 
   function select(name) {
-    if (REPOS.indexOf(name) < 0) name = "integration";
-    current = name; openSha = null;
-    renderTabs(); renderSummary(); renderGuide(); renderHead(); renderBody();
+    if (TABS.indexOf(name) < 0) name = "integration";
+    current = name; openSha = null; openDate = null;
+    var isSync = current === SYNC;
+    document.getElementById("table").hidden = isSync;
+    document.getElementById("graph").hidden = !isSync;
+    document.getElementById("howto").hidden = !isSync;
+    document.getElementById("listtitle").textContent = isSync ? "측정일별 Sync" : "최근 commit";
+    renderTabs();
+    if (isSync) { renderSyncSummary(); renderSyncGuide(); renderSyncDays(); }
+    else { renderSummary(); renderGuide(); renderHead(); renderBody(); }
     scroller.scrollLeft = 0;
     loadMoreIfNeeded();
   }

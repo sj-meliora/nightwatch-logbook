@@ -32,6 +32,41 @@ TC_POOL = [
     "open_block_scan",
 ]
 
+# submodule과, 그 submodule의 최신 변경점이 먼저 들어오는 저장소(FR-13).
+SUBMODULES = [("FTL", "integration-ftl"), ("HAL", "integration"), ("Shared", "integration")]
+OTHER_REPO = {"integration": "integration-ftl", "integration-ftl": "integration"}
+# 방향마다 (출발하는 저장소, 아래 SYNC_STORY에서 쓰는 이름, 문제가 된 원인의 종류).
+# integration-ftl의 SOP가 확인하는 항목은 정해지지 않아서 regression을 임시로 쓴다(DP-8).
+SYNC_DIRECTIONS = [
+    ("integration-ftl", "ftl_to_int", ["build", "testbed"]),
+    ("integration", "int_to_ftl", ["regression"]),
+]
+# 가장 최근의 측정일들은 판정과 반영의 여러 경우가 보이도록 고정한다. 오래된 날짜부터 적는다.
+# add는 그날 submodule에 새로 들어온 commit의 수이고, 방향마다 (판정, 반영한 submodule, 원인)을 적는다.
+SYNC_STORY = [
+    {"add": {"FTL": 2, "HAL": 1},
+     "ftl_to_int": ("pass", ["FTL"], []), "int_to_ftl": ("pass", ["HAL"], [])},
+    {"add": {"FTL": 1},
+     "ftl_to_int": ("pass", ["FTL"], [])},
+    {"add": {"FTL": 3, "HAL": 1, "Shared": 2},
+     "ftl_to_int": ("fail", [], [{"config": "cfg-e", "kind": "build"}]),
+     "int_to_ftl": ("pass", ["HAL"], [])},
+    {"add": {"FTL": 2},
+     "ftl_to_int": ("fail", [], [{"config": "cfg-e", "kind": "build"}, {"kind": "iomonkey"}]),
+     "int_to_ftl": ("pass", ["Shared"], [])},
+    {"add": {"FTL": 1},
+     "ftl_to_int": ("pass", ["FTL"], [])},
+    {"add": {}},
+    {"add": {"FTL": 2, "HAL": 1, "Shared": 3},
+     "ftl_to_int": ("pass", ["FTL"], []),
+     "int_to_ftl": ("fail", [], [{"config": "cfg-m", "kind": "regression"}])},
+    {"add": {"HAL": 1},
+     "int_to_ftl": ("fail", [], [{"config": "cfg-m", "kind": "regression"}])},
+    {"add": {"FTL": 4, "Shared": 1},
+     "ftl_to_int": ("pass", [], []),
+     "int_to_ftl": ("fail", [], [{"config": "cfg-m", "kind": "regression"}, {"config": "cfg-n", "kind": "regression"}])},
+]
+
 
 def make_commits(rng, run_dates):
     """실행한 날짜마다, 그 전날에 올라온 commit을 만든다. 시간 순(오래된 것부터)으로 돌려준다."""
@@ -115,6 +150,61 @@ def sync_failures(int_config, episodes, index):
     return failures
 
 
+def random_sync_spec(rng, config_names, settle):
+    """SYNC_STORY보다 이전의 측정일에 쓸 내용을 만든다. settle이면 모두 반영하여 형상을 같게 맞춘다."""
+    spec = {"add": {"FTL": rng.choice([0, 1, 1, 2, 3]), "HAL": rng.choice([0, 0, 1, 2]), "Shared": rng.choice([0, 0, 0, 1, 2])}}
+    for src, key, kinds in SYNC_DIRECTIONS:
+        names = [n for n, leader in SUBMODULES if leader == src]
+        if settle or rng.random() < 0.8:
+            spec[key] = ("pass", names if settle or rng.random() < 0.85 else [], [])
+        else:
+            spec[key] = ("fail", [], [{"config": rng.choice(config_names[OTHER_REPO[src]]), "kind": rng.choice(kinds)}])
+    return spec
+
+
+def make_submodule_sync(rng, run_dates, config_names):
+    """측정일마다 submodule Sync(FR-13)의 기록을 만든다. 기준 commit(heads)을 뺀 내용을 날짜 순으로 돌려준다."""
+    history = {name: ["%040x" % rng.getrandbits(160) for _ in range(len(run_dates) * 5 + 1)] for name, _ in SUBMODULES}
+    lead = {name: 0 for name, _ in SUBMODULES}  # 앞서는 저장소가 가리키는 위치
+    follow = dict(lead)  # 받는 저장소가 가리키는 위치
+    first_story = len(run_dates) - len(SYNC_STORY)
+    out = []
+    for i, run in enumerate(run_dates):
+        if i >= first_story:
+            spec = SYNC_STORY[i - first_story]
+        else:
+            spec = random_sync_spec(rng, config_names, i == first_story - 1)
+        for name, _ in SUBMODULES:
+            lead[name] += spec["add"].get(name, 0)
+        pins = {}
+        for name, leader in SUBMODULES:
+            pins[name] = {leader: history[name][lead[name]], OTHER_REPO[leader]: history[name][follow[name]]}
+        directions = []
+        for src, key, _ in SYNC_DIRECTIONS:
+            names = [n for n, leader in SUBMODULES if leader == src and lead[n] > follow[n]]
+            if not names:
+                continue
+            status, applied, failures = spec.get(key, ("pass", [], []))
+            subs = []
+            for n in names:
+                item = {"commits": lead[n] - follow[n], "name": n}
+                if n in applied:
+                    at = datetime(run.year, run.month, run.day, rng.randint(10, 17), rng.randint(0, 59), tzinfo=KST)
+                    item["applied"] = {"at": at.isoformat(), "sha": "%040x" % rng.getrandbits(160)}
+                subs.append(item)
+            direction = {"from": src, "status": status, "submodules": subs, "to": OTHER_REPO[src]}
+            if failures:
+                direction["failures"] = failures
+            directions.append(direction)
+        # 반영한 submodule은 다음 측정일부터 두 저장소가 같은 commit을 가리킨다.
+        for direction in directions:
+            for sub in direction["submodules"]:
+                if "applied" in sub:
+                    follow[sub["name"]] = lead[sub["name"]]
+        out.append({"directions": directions, "submodules": pins})
+    return out
+
+
 def walk_back(day_commits, is_clean):
     """그날의 commit을 최신부터 거슬러 올라가며, 수행할 commit과 생략할 commit을 가른다(DP-3).
 
@@ -160,12 +250,16 @@ def main():
                 + make_episodes(rng, 1, [""], ["iomonkey"], 1, n_ftl))
     sync_eps += [("cfg-e", "build", n_ftl - 1, n_ftl - 1)]
 
+    # 기존 예시 데이터가 달라지지 않도록 난수를 따로 둔다.
+    config_names = {"integration": int_names, "integration-ftl": ftl_names}
+    sync_records = make_submodule_sync(random.Random(20261202), run_dates, config_names)
+
     OUT.mkdir(exist_ok=True)
     for old in OUT.glob("*.json"):
         old.unlink()
 
     days = []
-    for run in run_dates:
+    for run, submodule_sync in zip(run_dates, sync_records):
         day_int = [c for c in int_commits if c["run"] == run]
         day_ftl = [c for c in ftl_commits if c["run"] == run]
 
@@ -198,6 +292,12 @@ def main():
                 "sync": sync,
             })
 
+        # submodule Sync는 두 저장소 각각의 전날 마지막 commit을 기준으로 한다.
+        submodule_sync["heads"] = {
+            "integration": {"committed_at": day_int[-1]["time"].isoformat(), "sha": day_int[-1]["sha"]},
+            "integration-ftl": {"committed_at": day_ftl[-1]["time"].isoformat(), "sha": day_ftl[-1]["sha"]},
+        }
+
         started = datetime(run.year, run.month, run.day, 0, 0, tzinfo=KST)
         doc = {
             "finished_at": (started + timedelta(minutes=rng.randint(95, 230))).isoformat(),
@@ -206,6 +306,7 @@ def main():
             "run_date": run.isoformat(),
             "schema_version": SCHEMA_VERSION,
             "started_at": started.isoformat(),
+            "submodule_sync": submodule_sync,
         }
         write_json(OUT / ("%s.json" % run.isoformat()), doc)
         days.append({"date": run.isoformat(), "integration": len(int_out), "integration-ftl": len(ftl_out)})
